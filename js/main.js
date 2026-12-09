@@ -253,7 +253,7 @@
     alert.classList.toggle('is-ok', ok);
     alert.innerHTML = ok
       ? 'التوصيل مجاني لأحياء الرياض المشمولة بالتغطية.'
-      : `أقل طلب للزيارة المنزلية ${MIN_ORDER} ريال — باقي <b>${fmt(remaining)} ريال</b>. <a href="#menu" data-close data-to-menu>أضيفي خدمة</a>`;
+      : `أقل طلب للزيارة المنزلية ${MIN_ORDER} ريال — باقي <b>${fmt(remaining)} ريال</b>. <a href="#menu" data-close>أضيفي خدمة</a>`;
     sendBtn.setAttribute('aria-disabled', !ok);
 
     try { sessionStorage.setItem(STORE_KEY, JSON.stringify(cart)); } catch (e) {}
@@ -293,10 +293,10 @@
   $('#openSheet').addEventListener('click', openSheet);
   sheet.addEventListener('click', (e) => {
     if (!e.target.closest('[data-close]')) return;
-    const toMenu = e.target.closest('[data-to-menu]');
-    if (toMenu) e.preventDefault();
+    const link = e.target.closest('a[data-close][href^="#"]');
+    if (link) e.preventDefault();
     closeSheet();
-    if (toMenu) $('#menu').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+    if (link) $(link.getAttribute('href')).scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
   });
   document.addEventListener('keydown', (e) => {
     if (sheet.hidden) return;
@@ -317,8 +317,10 @@
       a.animate && a.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 300 });
       return;
     }
-    const dv = $('#fDistrict').value;
-    const district = dv === 'other' ? 'حي آخر (حابة أتأكد من التغطية)' : dv;
+    const sel = $('#fDistrict');
+    const dv = sel.value;
+    const isFee = sel.selectedOptions[0] && sel.selectedOptions[0].dataset.fee;
+    const district = dv === 'other' ? 'حي آخر (حابة أتأكد من التغطية ورسوم التوصيل)' : (isFee ? `${dv} (برسوم توصيل)` : dv);
     const when = [chipVal('day'), chipVal('time')].filter(Boolean).join(' · ');
     const lines = [
       GREETING,
@@ -338,10 +340,12 @@
   });
 
   $('#fDistrict').addEventListener('change', (e) => {
-    const other = e.target.value === 'other';
-    $('#districtNote').textContent = other
-      ? 'حيّكِ خارج القائمة؟ أرسلي الطلب ونأكد لكِ التغطية والموعد على واتساب.'
-      : 'نأكد موعدكِ فوراً على واتساب.';
+    const opt = e.target.selectedOptions[0];
+    const note = $('#districtNote');
+    if (e.target.value === 'other') note.textContent = 'ما لقيتي حيّك ضمن القائمة؟ أرسلي الطلب، ويسعدنا التحقق من إمكانية تغطية موقعك وتحديد رسوم التوصيل 🤍';
+    else if (opt && opt.dataset.fee) note.textContent = 'التوصيل لحيّكِ برسوم توصيل نبلغكِ بها قبل تأكيد الحجز.';
+    else if (e.target.value) note.textContent = 'حيّكِ ضمن التوصيل المجاني ✓ نأكد موعدكِ فوراً على واتساب.';
+    else note.textContent = 'نأكد موعدكِ فوراً على واتساب.';
   });
 
   /* ---------- Floating WA visibility ---------- */

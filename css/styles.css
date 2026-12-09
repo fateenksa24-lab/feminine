@@ -461,7 +461,30 @@ html.js .steps__list:not(.is-in)::before { --line-p: 0; }
 .qa__body .districts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .districts li { padding: 4px 12px; border-radius: 999px; background: var(--ivory); border: 1px solid var(--line); font-size: .84rem; color: var(--olive-ink); }
 .districts li:first-child { background: var(--olive); border-color: var(--olive); color: var(--paper); }
-.qa__body .qa__note { border-top: 0; padding-top: 12px; font-size: .88rem; }
+.qa__body .qa__note { border-top: 0; padding-top: 14px; font-size: .9rem; color: var(--olive-ink); }
+.qa__note a, .sheet__fine a { text-decoration: underline; text-underline-offset: 3px; color: var(--olive); }
+.qa__body .districts__region { border-top: 0; padding-top: 16px; font-weight: 500; font-size: .88rem; color: var(--olive); }
+.districts--fee li { background: transparent; border-style: dashed; }
+.districts--fee li:first-child { background: transparent; border-color: var(--line); color: var(--olive-ink); }
+
+/* Booking policy */
+.policy { background: var(--paper); }
+.policy__inner { max-width: 820px; }
+.policy__tagline { font-family: var(--f-display); font-size: 1.25rem; color: var(--mauve-ink); margin-top: 6px; }
+.policy__item summary { justify-content: flex-start; }
+.policy__item .qa__icon { margin-inline-start: auto; }
+.policy__num {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--sand-soft); color: var(--olive); font-family: var(--f-latin); font-size: 1.15rem; font-variant-numeric: lining-nums;
+}
+.policy__list { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.policy__list li { position: relative; padding-inline-start: 20px; line-height: 1.85; }
+.policy__list li::before { content: ""; position: absolute; inset-inline-start: 2px; top: .8em; width: 6px; height: 6px; border-radius: 50%; background: var(--khaki); }
+.policy__outro { text-align: center; margin-top: 36px; color: var(--muted); display: grid; gap: 10px; }
+.policy__agree { color: var(--olive-ink); font-weight: 500; padding: 14px 18px; border-radius: var(--radius-sm); background: var(--ivory); border: 1px solid var(--line); }
+.policy__sign { font-family: var(--f-display); font-size: 1.15rem; color: var(--olive); line-height: 1.7; margin-top: 6px; }
+.policy__sign span { font-family: var(--f-latin); font-size: 1.25rem; }
+.footer__policy { font-size: .85rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 
 /* =========================================================
    Closing CTA
