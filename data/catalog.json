@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-12T00:00:00.000Z",
+  "settings": {
+    "whatsapp": "966533790234",
+    "minOrder": 150,
+    "saleLabel": "عرض لفترة محدودة",
+    "heroProduct": "n1",
+    "announcements": [
+      "عرض لفترة محدودة ✨",
+      "أقل طلب 150 ريال",
+      "توصيل مجاني لأحياء الرياض المشمولة"
+    ]
+  },
+  "categories": [
+    { "id": "nails", "name": "الأظافر", "caption": "بدكير ومنكير بأدوات معقمة ومغلّفة", "image": "nails-burgundy", "visible": true },
+    { "id": "hair", "name": "الشعر", "caption": "استشوار ستريت وويفي لجميع الأطوال", "image": "hair-waves", "visible": true },
+    { "id": "massage", "name": "المساج والاسترخاء", "caption": "أجواء سبا كاملة في صالتكِ", "image": "spa-table", "visible": true },
+    { "id": "brows", "name": "الحواجب والوجه", "caption": "حواجب مرسومة بدقة تناسب ملامحكِ", "image": "brows-defined", "visible": true }
+  ],
+  "products": [
+    { "id": "n1", "category": "nails", "group": "", "name": "بدكير كلاسيك", "meta": "", "desc": "تنظيف وتقليم وبرد للأظافر مع إزالة الجلد الميت وترطيب القدمين بأدوات معقمة.", "price": 110, "sale": 99, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "n2", "category": "nails", "group": "", "name": "منكير كلاسيك", "meta": "", "desc": "تنظيف وتشكيل أظافر اليدين وتنعيم الجلد حولها، مع ترطيب يخلي يديكِ ناعمة.", "price": 88, "sale": null, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "n3", "category": "nails", "group": "", "name": "بدكير VIP", "meta": "", "desc": "بدكير متكامل مع عناية إضافية وتدليك للقدمين، لجلسة دلع أطول ونتيجة أنعم.", "price": 149, "sale": null, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "n4", "category": "nails", "group": "", "name": "منكير VIP", "meta": "", "desc": "منكير متكامل مع عناية إضافية وتدليك لليدين، يرجّع لبشرتكِ نعومتها ولمعتها.", "price": 120, "sale": null, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "n5", "category": "nails", "group": "", "name": "لون أظافر منفرد", "meta": "", "desc": "طلاء أظافر بلون تختارينه من تشكيلتنا، بتوزيع ناعم ولمعة تدوم.", "price": 39, "sale": null, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "n6", "category": "nails", "group": "", "name": "لون أظافر مع بدكير أو منكير", "meta": "", "desc": "أضيفي لون من تشكيلتنا على جلسة البدكير أو المنكير بسعر خاص.", "price": 20, "sale": null, "saleEnds": "", "active": true, "requires": ["n1", "n2", "n3", "n4"], "hint": "تُضاف مع بدكير أو منكير" },
+
+    { "id": "h1", "category": "hair", "group": "استشوار ستريت", "name": "استشوار ستريت قصير", "meta": "", "desc": "شعر مفرود وناعم بلمعة تدوم، مناسب للشعر القصير.", "price": 100, "sale": 95, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "h2", "category": "hair", "group": "استشوار ستريت", "name": "استشوار ستريت متوسط", "meta": "", "desc": "شعر مفرود وناعم بلمعة تدوم، مناسب للشعر المتوسط.", "price": 120, "sale": 115, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "h3", "category": "hair", "group": "استشوار ستريت", "name": "استشوار ستريت طويل", "meta": "", "desc": "شعر مفرود وناعم بلمعة تدوم، مناسب للشعر الطويل.", "price": 140, "sale": 135, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "h4", "category": "hair", "group": "استشوار ويفي", "name": "استشوار ويفي قصير", "meta": "", "desc": "تموجات ناعمة بثبات يواجه مناسبتكِ، للشعر القصير.", "price": 158, "sale": 153, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "h5", "category": "hair", "group": "استشوار ويفي", "name": "استشوار ويفي متوسط", "meta": "", "desc": "تموجات ناعمة بثبات يواجه مناسبتكِ، للشعر المتوسط.", "price": 178, "sale": 173, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "h6", "category": "hair", "group": "استشوار ويفي", "name": "استشوار ويفي طويل", "meta": "", "desc": "تموجات ناعمة بثبات يواجه مناسبتكِ، للشعر الطويل.", "price": 198, "sale": 193, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "h7", "category": "hair", "group": "الغسيل", "name": "غسيل شعر منفرد", "meta": "", "desc": "غسيل وتنظيف عميق بشامبو وبلسم مناسبين لنوع شعركِ.", "price": 90, "sale": null, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "h8", "category": "hair", "group": "الغسيل", "name": "إضافة غسيل شعر", "meta": "", "desc": "أضيفي الغسيل قبل الاستشوار بسعر خاص، لنتيجة أنظف وثبات أطول.", "price": 69, "sale": null, "saleEnds": "", "active": true, "requires": ["h1", "h2", "h3", "h4", "h5", "h6"], "hint": "تُضاف مع الاستشوار" },
+
+    { "id": "m1", "category": "massage", "group": "مساج كلاسيك كامل", "name": "مساج كلاسيك كامل", "meta": "45 دقيقة", "desc": "مساج استرخائي لكامل الجسم بحركات هادئة، يفك شد العضلات ويريّح أعصابكِ.", "price": 199, "sale": 177, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "m2", "category": "massage", "group": "مساج كلاسيك كامل", "name": "مساج كلاسيك كامل", "meta": "60 دقيقة", "desc": "جلسة أطول من المساج الكلاسيكي لكامل الجسم، لاسترخاء أعمق وراحة تامة.", "price": 240, "sale": 199, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "m3", "category": "massage", "group": "مساج الأحجار الساخنة", "name": "مساج أحجار ساخنة كامل", "meta": "45 دقيقة", "desc": "أحجار دافئة تُوزّع على الجسم مع المساج، تدفّي العضلات وتفك الشد بعمق.", "price": 220, "sale": 199, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "m4", "category": "massage", "group": "مساج الأحجار الساخنة", "name": "مساج أحجار ساخنة كامل", "meta": "60 دقيقة", "desc": "دفء الأحجار الساخنة بوقت أطول، لراحة كاملة من راسكِ لقدميكِ.", "price": 260, "sale": 210, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "m5", "category": "massage", "group": "مساج موضعي", "name": "مساج منطقة محددة", "meta": "", "desc": "مساج مركّز على منطقة تختارينها مثل الظهر أو الرقبة والأكتاف لتخفيف الشد.", "price": 88, "sale": null, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+
+    { "id": "b1", "category": "brows", "group": "", "name": "تشقير حواجب", "meta": "", "desc": "تفتيح لون الحواجب ليناسب لون شعركِ ويعطي ملامحكِ نعومة.", "price": 69, "sale": 65, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "b2", "category": "brows", "group": "", "name": "تنظيف حواجب واكس", "meta": "", "desc": "رسم وتنظيف الحواجب بالواكس لشكل مرتب ونتيجة تدوم أطول.", "price": 79, "sale": null, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "b3", "category": "brows", "group": "", "name": "تنظيف حواجب موس", "meta": "", "desc": "تحديد وتنظيف الحواجب بالموس بدقة وبشكل سريع ولطيف على البشرة.", "price": 69, "sale": null, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "b4", "category": "brows", "group": "", "name": "صبغ حواجب", "meta": "", "desc": "صبغة تعطي حواجبكِ لون أغمق وكثافة أوضح بشكل طبيعي.", "price": 69, "sale": null, "saleEnds": "", "active": true, "requires": [], "hint": "" },
+    { "id": "b5", "category": "brows", "group": "", "name": "تنظيف الوجه واكس", "meta": "", "desc": "إزالة الشعر الزائد من الوجه بالواكس لبشرة ناعمة ومشرقة.", "price": 88, "sale": null, "saleEnds": "", "active": true, "requires": [], "hint": "" }
+  ],
+  "featured": [
+    {
+      "id": "f1",
+      "title": "بدكير كلاسيك",
+      "subtitle": "",
+      "desc": "جلسة عناية واسترخاء متكاملة لقدميكِ بأدوات معقمة تُفتح أمامكِ، مع ترطيب وتنظيف احترافي.",
+      "badge": "الأكثر طلباً",
+      "image": "pedicure-result",
+      "products": ["n1"],
+      "note": "أقل طلب للزيارة المنزلية 150 ريال — كمّلي باقتكِ بخدمة ثانية من القائمة."
+    },
+    {
+      "id": "f2",
+      "title": "باقات الاستشوار المنزلي",
+      "subtitle": "ستريت أو ويفي",
+      "desc": "تصفيف احترافي يمنح شعركِ لمعة وثبات يواجه في مناسباتكِ، متوفر لجميع أطوال الشعر.",
+      "badge": "الأكثر اختياراً للمناسبات",
+      "image": "blowout-waves",
+      "products": ["h1", "h2", "h3", "h4", "h5", "h6"],
+      "note": "أقل طلب للزيارة المنزلية 150 ريال — أضيفي غسيل الشعر أو خدمة ثانية."
+    }
+  ],
+  "coupons": []
+}

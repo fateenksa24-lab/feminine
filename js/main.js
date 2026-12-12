@@ -1,18 +1,161 @@
 /* Feminine Essence — landing page interactions */
-(() => {
+(async () => {
   'use strict';
 
-  const WA_NUMBER = '966533790234';
-  const MIN_ORDER = 150;
+  const C = window.FECore;
+  let WA_NUMBER = '966533790234';
+  let MIN_ORDER = 150;
   const GREETING = 'مرحباً فيمينين إيسنس 🌸';
   const STORE_KEY = 'fe_cart_v1';
+  const COUPON_KEY = 'fe_coupon';
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const esc = C ? C.esc : (s) => String(s);
+
+  /* ---------- Catalog (data/catalog.json, edited from /admin) ---------- */
+  const params = new URLSearchParams(location.search);
+  const isPreview = params.has('preview');
+
+  async function loadCatalog() {
+    if (isPreview) {
+      try { const d = JSON.parse(localStorage.getItem('fe_catalog_preview') || 'null'); if (d) return d; } catch (e) {}
+    }
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 3500);
+      const r = await fetch('data/catalog.json', { cache: 'no-cache', signal: ctrl.signal });
+      clearTimeout(t);
+      return r.ok ? await r.json() : null;
+    } catch (e) { return null; }
+  }
+
+  const catalog = C ? await loadCatalog() : null;
+  if (catalog) {
+    try { renderCatalog(catalog); } catch (e) { console.error('catalog render failed', e); }
+  }
+  document.documentElement.classList.add('cat-ready');
+
+  function renderCatalog(cat) {
+    const st = cat.settings || {};
+    if (st.whatsapp) WA_NUMBER = String(st.whatsapp).replace(/\D/g, '');
+    if (C.num(st.minOrder) > 0) MIN_ORDER = C.num(st.minOrder);
+    const saleLabel = st.saleLabel || 'عرض لفترة محدودة';
+    const minTxt = (s) => esc(String(s || '').replace(/\{min\}/g, MIN_ORDER));
+    $$('[data-min]').forEach((el) => { el.textContent = MIN_ORDER; });
+
+    const prods = (cat.products || []).filter((p) => p.active !== false);
+    const pById = Object.fromEntries(prods.map((p) => [p.id, p]));
+    const cats = (cat.categories || []).filter((c) => c.visible !== false && prods.some((p) => p.category === c.id));
+
+    // top bar
+    const tb = $('.topbar__track');
+    const ann = (st.announcements || []).filter((a) => String(a).trim());
+    if (tb && ann.length) tb.innerHTML = ann.map((a) => `<span>${minTxt(a)}</span>`).join('<i aria-hidden="true"></i>');
+
+    // hero offer chip
+    const chip = $('.offer-chip');
+    const hp = pById[st.heroProduct];
+    if (chip) {
+      if (!hp) chip.hidden = true;
+      else {
+        const sale = C.onSale(hp);
+        chip.innerHTML = `<span class="offer-chip__tag">${esc(sale ? saleLabel : 'الأكثر طلباً')}</span>
+          <strong>${esc(hp.name)}</strong>
+          <span class="offer-chip__price"><b>${C.priceOf(hp)}</b> ريال ${sale ? `<s>${C.num(hp.price)}</s>` : ''}</span>`;
+      }
+    }
+
+    // featured cards
+    const fg = $('.featured__grid');
+    if (fg && Array.isArray(cat.featured)) {
+      const cards = cat.featured.map((f) => {
+        const list = (f.products || []).map((id) => pById[id]).filter(Boolean);
+        if (!list.length) return '';
+        const single = list.length === 1 ? list[0] : null;
+        const cheapest = list.reduce((a, b) => (C.priceOf(b) < C.priceOf(a) ? b : a));
+        const now = C.priceOf(cheapest);
+        const sale = C.onSale(cheapest);
+        const anySale = list.some((p) => C.onSale(p));
+        const img = esc(f.image || 'hero-mat');
+        const waText = single
+          ? (sale ? `${single.name} (عرض ${now} ريال بدل ${C.num(single.price)})` : `${single.name} — ${now} ريال`)
+          : `${f.title}${f.subtitle ? ` (${f.subtitle})` : ''} — يبدأ من ${now} ريال`;
+        return `<article class="fcard reveal">
+          <div class="fcard__media">
+            <img src="assets/img/${img}-960.webp" srcset="assets/img/${img}-560.webp 560w, assets/img/${img}-960.webp 960w" sizes="(min-width: 900px) 280px, 45vw" alt="${esc(f.title)}" width="960" height="1273" loading="lazy">
+            ${f.badge ? `<span class="badge badge--solid">${esc(f.badge)}</span>` : ''}
+          </div>
+          <div class="fcard__body">
+            ${anySale ? `<span class="badge badge--offer">${esc(saleLabel)}</span>` : ''}
+            <h3 class="fcard__title">${esc(f.title)}</h3>
+            ${f.subtitle ? `<p class="fcard__sub">${esc(f.subtitle)}</p>` : ''}
+            ${f.desc ? `<p class="fcard__desc">${esc(f.desc)}</p>` : ''}
+            <p class="price">${single ? '' : '<span class="price__from">يبدأ من</span>'}<span class="price__now">${now}</span><span class="price__cur">ريال</span>${sale ? `<span class="price__old">بدل <s>${C.num(cheapest.price)}</s> ريال</span><span class="price__off" dir="ltr">وفّري ${C.pctOff(cheapest)}%</span>` : ''}</p>
+            <div class="fcard__actions">
+              <a class="btn btn--primary btn--block" href="https://wa.me/${WA_NUMBER}" target="_blank" rel="noopener" data-wa-service="${esc(waText)}" data-price="${now}">
+                <svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg><span>اطلبي الخدمة عبر واتساب</span>
+              </a>
+              ${single
+                ? `<button class="btn btn--soft btn--block" type="button" data-add="${esc(single.id)}"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>أضيفيها لباقتكِ</span></button>`
+                : `<button class="btn btn--soft btn--block" type="button" data-goto-tab="${esc(list[0].category)}"><span>اختاري من الخيارات</span><svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></button>`}
+            </div>
+            ${f.note ? `<p class="fcard__note">${minTxt(f.note)}</p>` : ''}
+          </div>
+        </article>`;
+      }).join('');
+      if (cards.trim()) fg.innerHTML = cards; else $('#featured').hidden = true;
+    }
+
+    // menu tabs + panels
+    const tabsEl = $('.tabs');
+    const panelsEl = $('.panels');
+    if (tabsEl && panelsEl && cats.length) {
+      tabsEl.innerHTML = cats.map((c, i) => `<button class="tab" role="tab" id="tab-${esc(c.id)}" aria-controls="panel-${esc(c.id)}" aria-selected="${i === 0}" ${i ? 'tabindex="-1"' : ''} data-tab="${esc(c.id)}">${esc(c.name)}<span class="tab__count" hidden></span></button>`).join('');
+      panelsEl.innerHTML = cats.map((c, i) => {
+        const groups = [];
+        prods.filter((p) => p.category === c.id).forEach((p) => {
+          const g = p.group || '';
+          let grp = groups.find((x) => x.name === g);
+          if (!grp) groups.push(grp = { name: g, items: [] });
+          grp.items.push(p);
+        });
+        const img = esc(c.image || 'hero-mat');
+        const itemHtml = (p) => {
+          const sale = C.onSale(p);
+          const left = sale && p.saleEnds ? C.daysLeft(p.saleEnds) : null;
+          const req = (p.requires || []).filter((id) => pById[id]);
+          return `<li><button class="item" type="button" aria-pressed="false" data-id="${esc(p.id)}" data-name="${esc(p.name)}" data-price="${C.priceOf(p)}"`
+            + (sale ? ` data-old="${C.num(p.price)}" data-off="${C.pctOff(p)}"` : '')
+            + (left !== null && left <= 7 ? ` data-ends="${left}"` : '')
+            + (p.meta ? ` data-meta="${esc(p.meta)}"` : '')
+            + (p.desc ? ` data-desc="${esc(p.desc)}"` : '')
+            + (req.length ? ` data-requires="${esc(req.join(','))}" data-hint="${esc(p.hint || 'تُضاف مع خدمة أساسية')}"` : '')
+            + '></button></li>';
+        };
+        return `<div class="panel" role="tabpanel" id="panel-${esc(c.id)}" aria-labelledby="tab-${esc(c.id)}" data-panel="${esc(c.id)}"${i ? ' hidden' : ''}>
+          <figure class="panel__media">
+            <img src="assets/img/${img}-560.webp" srcset="assets/img/${img}-560.webp 560w, assets/img/${img}-960.webp 960w" sizes="(min-width: 900px) 320px, 64px" alt="${esc(c.caption || c.name)}" width="560" height="747" loading="lazy">
+            ${c.caption ? `<figcaption>${esc(c.caption)}</figcaption>` : ''}
+          </figure>
+          <div class="items-wrap">
+            ${groups.map((g) => `${g.name ? `<p class="items__group">${esc(g.name)}</p>` : ''}<ul class="items">${g.items.map(itemHtml).join('')}</ul>`).join('')}
+          </div>
+        </div>`;
+      }).join('');
+    }
+    window.__saleLabel = saleLabel;
+
+    if (isPreview) {
+      const bar = document.createElement('div');
+      bar.className = 'preview-bar';
+      bar.textContent = 'وضع المعاينة — هذه التغييرات لم تُنشر بعد';
+      document.body.prepend(bar);
+    }
+  }
 
   /* ---------- Campaign attribution (utm_source / utm_campaign) ---------- */
-  const params = new URLSearchParams(location.search);
   if (params.get('utm_source')) {
     try { sessionStorage.setItem('fe_src', [params.get('utm_source'), params.get('utm_campaign')].filter(Boolean).join(' / ')); } catch (e) {}
   }
@@ -112,20 +255,24 @@
   const items = $$('.item');
   const byId = Object.fromEntries(items.map((el) => [el.dataset.id, el]));
   const fmt = (n) => n.toLocaleString('en-US');
+  const saleLabel = window.__saleLabel || 'عرض لفترة محدودة';
 
   items.forEach((el) => {
     const d = el.dataset;
     const meta = [];
-    if (d.meta) meta.push(`<span>${d.meta}</span>`);
-    if (d.old) meta.push('<span class="badge badge--offer">عرض لفترة محدودة</span>');
-    if (d.hint) meta.push(`<span>${d.hint}</span>`);
+    if (d.meta) meta.push(`<span>${esc(d.meta)}</span>`);
+    if (d.old) meta.push(`<span class="badge badge--offer">${esc(saleLabel)}</span>`);
+    if (d.ends !== undefined) meta.push(`<span class="item__ends">${Number(d.ends) <= 0 ? 'ينتهي العرض اليوم' : Number(d.ends) === 1 ? 'ينتهي العرض بكرة' : `ينتهي العرض خلال ${d.ends} أيام`}</span>`);
+    if (d.hint) meta.push(`<span>${esc(d.hint)}</span>`);
     el.innerHTML = `
       <span class="item__check" aria-hidden="true"><svg><use href="#i-check"/></svg></span>
       <span class="item__main">
-        <span class="item__name">${d.name}</span>
+        <span class="item__name">${esc(d.name)}</span>
+        ${d.desc ? `<span class="item__desc">${esc(d.desc)}</span>` : ''}
         ${meta.length ? `<span class="item__meta">${meta.join('')}</span>` : ''}
       </span>
       <span class="item__price">
+        ${d.off ? `<em class="item__off" dir="ltr">−${d.off}%</em>` : ''}
         ${d.old ? `<s>${d.old} ريال</s>` : ''}
         <b>${d.price}</b><small>ريال</small>
       </span>`;
@@ -136,9 +283,23 @@
   let cart = [];
   try { cart = JSON.parse(sessionStorage.getItem(STORE_KEY) || '[]').filter((id) => byId[id]); } catch (e) { cart = []; }
 
-  const hasBase = (base) => cart.some((id) => byId[id].dataset.base === base);
+  const reqs = (el) => (el.dataset.requires ? el.dataset.requires.split(',') : []);
+  const reqMet = (el) => { const r = reqs(el); return !r.length || r.some((id) => cart.includes(id)); };
   const itemLabel = (el) => el.dataset.name + (el.dataset.meta ? ` (${el.dataset.meta})` : '');
-  const total = () => cart.reduce((s, id) => s + Number(byId[id].dataset.price), 0);
+  const subtotal = () => cart.reduce((s, id) => s + Number(byId[id].dataset.price), 0);
+
+  /* ---------- Coupon ---------- */
+  let couponCode = '';
+  try { couponCode = sessionStorage.getItem(COUPON_KEY) || ''; } catch (e) {}
+  const urlCoupon = params.get('coupon');
+  if (urlCoupon && catalog) couponCode = urlCoupon.trim().toUpperCase();
+  const couponOn = !!(catalog && (catalog.coupons || []).length);
+
+  function couponResult() {
+    if (!couponOn || !couponCode) return { ok: false, discount: 0, error: '' };
+    const lines = cart.map((id) => ({ id, category: byId[id].closest('.panel').dataset.panel, price: Number(byId[id].dataset.price) }));
+    return C.applyCoupon(catalog, couponCode, lines);
+  }
 
   function countLabel(n) {
     if (n === 1) return 'خدمة واحدة';
@@ -160,7 +321,7 @@
   function add(id) {
     const el = byId[id];
     if (!el || cart.includes(id)) return false;
-    if (el.dataset.requires && !hasBase(el.dataset.requires)) {
+    if (!reqMet(el)) {
       el.classList.remove('is-nudge'); void el.offsetWidth; el.classList.add('is-nudge');
       toast(el.dataset.hint);
       return false;
@@ -173,7 +334,7 @@
   function remove(id) {
     cart = cart.filter((x) => x !== id);
     // drop add-ons whose base is gone
-    const orphans = cart.filter((x) => byId[x].dataset.requires && !hasBase(byId[x].dataset.requires));
+    const orphans = cart.filter((x) => !reqMet(byId[x]));
     if (orphans.length) {
       cart = cart.filter((x) => !orphans.includes(x));
       toast('تمت إزالة الإضافة لأنها تُطلب مع الخدمة الأساسية');
@@ -197,19 +358,23 @@
   const fab = $('#fab');
   const sheet = $('#sheet');
   const sendBtn = $('#sendOrder');
+  const couponBox = $('#coupon');
+  if (couponBox) couponBox.hidden = !couponOn;
 
   function render() {
-    const sum = total();
+    const sum = subtotal();
     const n = cart.length;
     const remaining = Math.max(0, MIN_ORDER - sum);
     const ok = n > 0 && remaining === 0;
+    const cr = couponResult();
+    const disc = cr.ok ? cr.discount : 0;
+    const final = sum - disc;
 
     // items state
     items.forEach((el) => {
       const on = cart.includes(el.dataset.id);
       el.setAttribute('aria-pressed', on);
-      const locked = !!el.dataset.requires && !hasBase(el.dataset.requires);
-      el.setAttribute('aria-disabled', locked && !on);
+      el.setAttribute('aria-disabled', !reqMet(el) && !on);
     });
 
     // tab counts
@@ -231,8 +396,8 @@
     cartbar.hidden = n === 0;
     updateFab();
     if (n) {
-      $('#cartCount').textContent = countLabel(n);
-      $('#cartTotal').textContent = fmt(sum);
+      $('#cartCount').textContent = countLabel(n) + (disc ? ' · بعد الخصم' : '');
+      $('#cartTotal').textContent = fmt(final);
       $('#meterFill').style.width = Math.min(100, (sum / MIN_ORDER) * 100) + '%';
       const msg = $('#cartMsg');
       msg.classList.toggle('is-ok', ok);
@@ -243,12 +408,17 @@
     $('#sheetList').innerHTML = cart.map((id) => {
       const el = byId[id];
       return `<li>
-        <span class="sl-name">${el.dataset.name}${el.dataset.meta ? `<small>${el.dataset.meta}</small>` : ''}</span>
-        <span class="sl-price">${el.dataset.price}</span>
-        <button type="button" class="sl-del" data-del="${id}" aria-label="إزالة ${itemLabel(el)}"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+        <span class="sl-name">${esc(el.dataset.name)}${el.dataset.meta ? `<small>${esc(el.dataset.meta)}</small>` : ''}</span>
+        <span class="sl-price">${el.dataset.old ? `<s>${el.dataset.old}</s>` : ''}${el.dataset.price}</span>
+        <button type="button" class="sl-del" data-del="${esc(id)}" aria-label="إزالة ${esc(itemLabel(el))}"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
       </li>`;
     }).join('');
-    $('#sheetTotal').textContent = fmt(sum);
+    $('#sheetSums').hidden = !disc;
+    $('#sheetSub').textContent = fmt(sum) + ' ريال';
+    $('#sheetDisc').textContent = '−' + fmt(disc) + ' ريال';
+    $('#sheetTotal').textContent = fmt(final);
+    renderCoupon(cr);
+
     const alert = $('#sheetAlert');
     alert.classList.toggle('is-ok', ok);
     alert.innerHTML = ok
@@ -258,6 +428,68 @@
 
     try { sessionStorage.setItem(STORE_KEY, JSON.stringify(cart)); } catch (e) {}
     if (!n && !sheet.hidden) closeSheet();
+  }
+
+  function renderCoupon(cr) {
+    if (!couponBox || !couponOn) return;
+    const applied = $('#couponApplied');
+    const form = $('#couponForm');
+    const err = $('#couponErr');
+    if (couponCode && cr.coupon && cr.ok) {
+      applied.hidden = false; form.hidden = true; $('#couponToggle').hidden = true;
+      $('#couponTag').textContent = couponCode;
+      $('#couponDesc').textContent = `${C.couponLabel(cr.coupon)} — وفّرتِ ${fmt(cr.discount)} ريال`;
+      err.textContent = '';
+    } else if (couponCode && cr.coupon && !cr.ok) {
+      // valid code that doesn't apply to this cart (yet)
+      applied.hidden = false; form.hidden = true; $('#couponToggle').hidden = true;
+      $('#couponTag').textContent = couponCode;
+      $('#couponDesc').textContent = cr.error;
+      applied.classList.add('is-pending');
+      err.textContent = '';
+      return;
+    } else {
+      applied.hidden = true;
+    }
+    applied.classList.remove('is-pending');
+  }
+
+  if (couponBox && couponOn) {
+    $('#couponToggle').addEventListener('click', () => {
+      $('#couponToggle').hidden = true;
+      $('#couponForm').hidden = false;
+      $('#couponInput').focus();
+    });
+    $('#couponForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const code = $('#couponInput').value.trim().toUpperCase();
+      if (!code) return;
+      const lines = cart.map((id) => ({ id, category: byId[id].closest('.panel').dataset.panel, price: Number(byId[id].dataset.price) }));
+      const r = C.applyCoupon(catalog, code, lines);
+      if (!r.coupon) {
+        $('#couponErr').textContent = r.error || 'الكود غير صحيح';
+        $('#couponInput').classList.remove('is-nudge'); void $('#couponInput').offsetWidth; $('#couponInput').classList.add('is-nudge');
+        return;
+      }
+      couponCode = code;
+      try { sessionStorage.setItem(COUPON_KEY, code); } catch (e2) {}
+      $('#couponInput').value = '';
+      track('ClickButton', { content_name: 'coupon_' + code });
+      render();
+      if (r.ok) toast('تم تطبيق كود الخصم ✓');
+    });
+    $('#couponRemove').addEventListener('click', () => {
+      couponCode = '';
+      try { sessionStorage.removeItem(COUPON_KEY); } catch (e) {}
+      $('#couponToggle').hidden = false;
+      $('#couponErr').textContent = '';
+      render();
+    });
+    if (urlCoupon) {
+      try { sessionStorage.setItem(COUPON_KEY, couponCode); } catch (e) {}
+      const found = (catalog.coupons || []).some((c) => String(c.code).toUpperCase() === couponCode && c.active !== false);
+      if (found) setTimeout(() => toast(`كود الخصم ${couponCode} جاهز — يُطبّق على طلبكِ تلقائياً`), 900);
+    }
   }
 
   $('#sheetList').addEventListener('click', (e) => {
@@ -283,7 +515,7 @@
     sheet.hidden = false;
     document.documentElement.style.overflow = 'hidden';
     setTimeout(() => $('.iconbtn', sheet).focus(), 30);
-    track('InitiateCheckout', { value: total(), currency: 'SAR' });
+    track('InitiateCheckout', { value: subtotal(), currency: 'SAR' });
   }
   function closeSheet() {
     sheet.hidden = true;
@@ -302,7 +534,7 @@
     if (sheet.hidden) return;
     if (e.key === 'Escape') closeSheet();
     if (e.key === 'Tab') { // simple focus trap
-      const f = $$('button, input, a[href]', sheet).filter((x) => x.offsetParent !== null);
+      const f = $$('button, input, select, a[href]', sheet).filter((x) => x.offsetParent !== null);
       if (!f.length) return;
       const first = f[0], last = f[f.length - 1];
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -311,12 +543,14 @@
   });
 
   sendBtn.addEventListener('click', () => {
-    const sum = total();
+    const sum = subtotal();
     if (sum < MIN_ORDER) {
       const a = $('#sheetAlert');
       a.animate && a.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 300 });
       return;
     }
+    const cr = couponResult();
+    const disc = cr.ok ? cr.discount : 0;
     const sel = $('#fDistrict');
     const dv = sel.value;
     const isFee = sel.selectedOptions[0] && sel.selectedOptions[0].dataset.fee;
@@ -327,15 +561,16 @@
       'حابة أحجز الخدمات التالية:',
       ...cart.map((id) => `• ${itemLabel(byId[id])} — ${byId[id].dataset.price} ريال`),
       '',
-      `الإجمالي: ${fmt(sum)} ريال`,
+      ...(disc ? [`المجموع: ${fmt(sum)} ريال`, `كود الخصم: ${couponCode} (−${fmt(disc)} ريال)`] : []),
+      `الإجمالي: ${fmt(sum - disc)} ريال`,
       `الحي: ${district}`,
       `الموعد المناسب: ${when}`
     ];
     track('PlaceAnOrder', {
-      value: sum, currency: 'SAR',
+      value: sum - disc, currency: 'SAR',
       contents: cart.map((id) => ({ content_id: id, content_name: itemLabel(byId[id]), price: Number(byId[id].dataset.price), quantity: 1 }))
     });
-    track('Contact', { content_name: 'whatsapp_order', value: sum, currency: 'SAR' });
+    track('Contact', { content_name: 'whatsapp_order', value: sum - disc, currency: 'SAR' });
     window.open(waUrl(withSource(lines).join('\n')), '_blank', 'noopener');
   });
 
