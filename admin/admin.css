@@ -85,7 +85,7 @@ a { color: inherit; text-decoration: none; }
 .is-invalid { border-color: var(--warn) !important; box-shadow: 0 0 0 3px rgba(164, 87, 63, .12) !important; }
 .fld-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .suffix { position: relative; }
-.suffix input { padding-inline-end: 52px !important; }
+.suffix input { padding-left: 52px !important; }
 .suffix::after { content: attr(data-suffix); position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); font-size: .82rem; color: var(--muted); pointer-events: none; }
 .with-clear { display: flex; gap: 6px; align-items: center; }
 .with-clear input { flex: 1; }
