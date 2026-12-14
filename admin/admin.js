@@ -3,6 +3,7 @@
   'use strict';
 
   const C = window.FECore;
+  const FB = window.FEBlog;
   const esc = C.esc;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -20,6 +21,7 @@
     mode: 'remote',      // 'remote' (saves through /api) or 'local' (download only)
     password: '',
     sha: null,
+    blogSha: null,
     original: null,      // last published catalog
     draft: null,         // what the owner is editing
     view: 'products',
@@ -78,6 +80,9 @@
     diffList(a.coupons, b.coupons, 'code');
     diffList(a.categories, b.categories, 'id');
     diffList(a.featured, b.featured, 'id');
+    diffList(a.zones, b.zones, 'id');
+    if (JSON.stringify(a.policy) !== JSON.stringify(b.policy)) n++;
+    diffList(a.articles, b.articles, 'id');
     Object.keys({ ...a.settings, ...b.settings }).forEach((k) => {
       if (JSON.stringify(a.settings[k]) !== JSON.stringify(b.settings[k])) n++;
     });
@@ -118,7 +123,7 @@
       const r = await api('load');
       if (r.status === 200) {
         if ($('#remember').checked) localStorage.setItem(PW_KEY, pw); else sessionStorage.setItem(PW_KEY, pw);
-        start(r.data.catalog, r.data.sha, 'remote');
+        start(r.data.catalog, r.data.sha, 'remote', r.data.blog, r.data.blogSha);
         return;
       }
       if (r.status === 401) { err.textContent = silent ? '' : 'كلمة المرور غير صحيحة، جرّبي مرة ثانية.'; forgetPw(); }
@@ -137,18 +142,19 @@
   $('#localBtn').addEventListener('click', async () => {
     try {
       const r = await fetch('/data/catalog.json', { cache: 'no-cache' });
-      start(await r.json(), null, 'local');
+      const b = await fetch('/data/blog.json', { cache: 'no-cache' }).then((x) => (x.ok ? x.json() : { articles: [] })).catch(() => ({ articles: [] }));
+      start(await r.json(), null, 'local', b, null);
     } catch (e) { $('#loginErr').textContent = 'تعذّر تحميل ملف البيانات.'; }
   });
 
-  function start(catalog, sha, mode) {
-    state.mode = mode; state.sha = sha;
-    state.original = normalize(catalog);
+  function start(catalog, sha, mode, blog, blogSha) {
+    state.mode = mode; state.sha = sha; state.blogSha = blogSha || null;
+    state.original = normalize({ ...catalog, articles: (blog && blog.articles) || [] });
     state.draft = clone(state.original);
     $('#login').hidden = true; $('#app').hidden = false;
     if (mode === 'local') {
       $('#publishBtn').innerHTML = '<svg class="ico"><use href="#i-download"/></svg><span>تنزيل الملف</span>';
-      banner('<p><b>نسخة تجريبية:</b> التعديلات هنا لا تُنشر تلقائياً. استخدمي «تنزيل الملف» ثم ارفعيه مكان data/catalog.json.</p>', 'warn');
+      banner('<p><b>نسخة تجريبية:</b> التعديلات هنا لا تُنشر تلقائياً. استخدمي «تنزيل الملف» ثم ارفعي الملفين مكان data/catalog.json و data/blog.json.</p>', 'warn');
     }
     // restore unpublished draft from last visit
     try {
@@ -167,7 +173,12 @@
   function normalize(cat) {
     const c = clone(cat || {});
     c.settings = { whatsapp: '', minOrder: 150, saleLabel: 'عرض لفترة محدودة', heroProduct: '', announcements: [], ...(c.settings || {}) };
-    ['categories', 'products', 'featured', 'coupons'].forEach((k) => { if (!Array.isArray(c[k])) c[k] = []; });
+    ['categories', 'products', 'featured', 'coupons', 'articles', 'zones'].forEach((k) => { if (!Array.isArray(c[k])) c[k] = []; });
+    c.zones.forEach((z) => { z.areas = Array.isArray(z.areas) ? z.areas : []; z.fee = z.fee === undefined || z.fee === '' ? null : z.fee; });
+    c.policy = { title: 'سياسة الحجز والإلغاء', tagline: '', intro: '', sections: [], agree: '', outro: '', ...(c.policy || {}) };
+    c.policy.sections = (c.policy.sections || []).map((x) => ({ title: x.title || '', items: x.items || [] }));
+    c.articles = c.articles.map((a) => ({ id: '', slug: '', title: '', category: '', description: '', image: 'hero-mat', imageAlt: '', date: '', updated: '',
+      published: true, hashtags: '', body: '', faqTitle: 'الأسئلة الشائعة', faqs: [], ...a, published: a.published !== false, faqs: Array.isArray(a.faqs) ? a.faqs : [] }));
     c.products.forEach((p) => {
       p.requires = p.requires || []; p.sale = p.sale || null; p.saleEnds = p.saleEnds || '';
       p.group = p.group || ''; p.meta = p.meta || ''; p.desc = p.desc || ''; p.hint = p.hint || ''; p.active = p.active !== false;
@@ -198,10 +209,13 @@
 
   function renderView() {
     const main = $('#main');
+    if (state.view === 'zones') main.innerHTML = viewZones();
+    if (state.view === 'policy') main.innerHTML = viewPolicy();
     if (state.view === 'products') main.innerHTML = viewProducts();
     if (state.view === 'coupons') main.innerHTML = viewCoupons();
     if (state.view === 'storefront') main.innerHTML = viewStorefront();
     if (state.view === 'settings') main.innerHTML = viewSettings();
+    if (state.view === 'blog') main.innerHTML = viewBlog();
   }
 
   /* ================= PRODUCTS ================= */
@@ -834,6 +848,240 @@
     };
   }
 
+  /* ================= BLOG ================= */
+  const articleUrl = (a) => `${location.origin}/blog/${a.slug}`;
+
+  function viewBlog() {
+    const list = state.draft.articles.slice().sort((x, y) => String(y.date).localeCompare(String(x.date)));
+    const rows = list.map((a) => {
+      const i = state.draft.articles.indexOf(a);
+      const live = state.original.articles.some((o) => o.id === a.id && o.published);
+      return `<div class="crow arow" data-ai="${i}">
+        <img src="${esc(FB.imgSrc(a.image, 560) || img())}" alt="">
+        <div><h3>${esc(a.title || 'بدون عنوان')}</h3>
+          <p>${a.published ? '<span class="tag tag--ok">منشور</span>' : '<span class="tag tag--muted">مسودة</span>'} ${a.category ? esc(a.category) + ' · ' : ''}${a.date ? fmtDate(a.date) + ' · ' : ''}${FB.readMinutes(a.body)} د قراءة · ${a.faqs.length} أسئلة</p></div>
+        <div class="crow__btns">
+          ${live ? `<a class="iconbtn" href="/blog/${esc(a.slug)}" target="_blank" rel="noopener" title="فتح في الموقع" aria-label="فتح في الموقع"><svg class="ico"><use href="#i-ext"/></svg></a>` : ''}
+          <button class="iconbtn" type="button" data-aa="edit" title="تعديل" aria-label="تعديل"><svg class="ico"><use href="#i-edit"/></svg></button>
+        </div>
+      </div>`;
+    }).join('');
+    return `
+      <div class="view-head">
+        <div><h1>المدونة</h1><p>مقالات تظهر على <a href="/blog" target="_blank" rel="noopener" style="text-decoration:underline">${esc(location.host)}/blog</a> وتجيب زيارات من قوقل.</p></div>
+        <div class="view-head__btns"><button class="btn btn--primary" type="button" data-action="new-article"><svg class="ico"><use href="#i-plus"/></svg>مقال جديد</button></div>
+      </div>
+      ${list.length ? `<div class="card"><div class="card__body" style="gap:0;padding-block:6px">${rows}</div></div>`
+        : `<div class="card empty"><svg class="ico"><use href="#i-doc"/></svg><h3>ما فيه مقالات للحين</h3><p>اكتبي أول مقال، ويظهر في المدونة بعد النشر.</p><button class="btn btn--primary" type="button" data-action="new-article"><svg class="ico"><use href="#i-plus"/></svg>مقال جديد</button></div>`}`;
+  }
+
+  document.addEventListener('click', (e) => {
+    const row = e.target.closest('.arow[data-ai]');
+    if (!row || e.target.closest('a')) return;
+    openArticle(Number(row.dataset.ai));
+  });
+
+  function openArticle(i) {
+    const isNew = i === undefined;
+    const a = isNew
+      ? { id: uid('a'), slug: '', title: '', category: '', description: '', image: 'hero-mat', imageAlt: '', date: C.today(), updated: '', published: false,
+        hashtags: '', body: 'مقدمة المقال هنا.\n\n## أول عنوان رئيسي\n\nفقرة…\n\n- نقطة أولى\n- نقطة ثانية\n\n{{faq}}\n', faqTitle: 'الأسئلة الشائعة', faqs: [] }
+      : clone(state.draft.articles[i]);
+    const origSlug = isNew ? '' : a.slug;
+
+    const faqRow = (f, j) => `<div class="faqrow" data-fq="${j}">
+        <div class="faqrow__head"><b>سؤال ${j + 1}</b><span class="spacer"></span>
+          <button class="iconbtn" type="button" data-fqa="up" aria-label="لأعلى"><svg class="ico"><use href="#i-up"/></svg></button>
+          <button class="iconbtn iconbtn--danger" type="button" data-fqa="del" aria-label="حذف السؤال"><svg class="ico"><use href="#i-trash"/></svg></button></div>
+        <input data-fqf="q" value="${esc(f.q)}" placeholder="السؤال">
+        <textarea data-fqf="a" rows="3" placeholder="الإجابة">${esc(f.a)}</textarea>
+      </div>`;
+
+    const body = `
+      <label class="fld"><span class="fld__label">عنوان المقال <small>يظهر كعنوان رئيسي وفي نتائج قوقل</small></span><input data-af="title" value="${esc(a.title)}" maxlength="160" placeholder="مثال: طريقة تجهيز الشعر قبل الاستشوار"></label>
+      <label class="fld"><span class="fld__label">رابط المقال <small>حروف إنجليزية صغيرة وشرطات</small></span>
+        <input data-af="slug" value="${esc(a.slug)}" dir="ltr" maxlength="100" placeholder="hair-prep-before-blow-dry" spellcheck="false" autocapitalize="off">
+        <span class="fld__hint" id="arSlugHint"></span></label>
+      <div class="fld-row">
+        <label class="fld"><span class="fld__label">التصنيف <small>اختياري</small></span><input data-af="category" value="${esc(a.category)}" maxlength="60" placeholder="العناية بالشعر"></label>
+        <label class="fld"><span class="fld__label">تاريخ النشر</span><input type="date" data-af="date" value="${esc(a.date)}"></label>
+      </div>
+      <label class="fld"><span class="fld__label">وصف الميتا <small id="arDescCount"></small></span><textarea data-af="description" rows="3" maxlength="320" placeholder="جملة أو جملتين تظهر تحت العنوان في قوقل وفي بطاقة المقال">${esc(a.description)}</textarea></label>
+
+      <div class="fld"><span class="fld__label">صورة الغلاف</span><div class="imgpick" id="arCover">${FB.IMAGES.map((n) => `<button type="button" data-img="${n}" aria-pressed="${n === a.image}"><img src="${img(n)}" alt="" loading="lazy"></button>`).join('')}</div></div>
+      <label class="fld"><span class="fld__label">وصف صورة الغلاف <small>لقوقل وقارئات الشاشة</small></span><input data-af="imageAlt" value="${esc(a.imageAlt)}" maxlength="200"></label>
+
+      <div class="fld">
+        <div class="fld__label"><span>نص المقال</span>
+          <div class="seg seg--sm" id="arMode"><button type="button" data-m="write" aria-pressed="true">كتابة</button><button type="button" data-m="preview" aria-pressed="false">معاينة</button></div></div>
+        <div id="arWrite">
+          <div class="mdbar" id="arBar">
+            <button type="button" data-md="h2" title="عنوان رئيسي">عنوان</button>
+            <button type="button" data-md="h3" title="عنوان فرعي">عنوان فرعي</button>
+            <button type="button" data-md="li" title="نقطة في قائمة">• نقطة</button>
+            <button type="button" data-md="b" title="نص عريض"><b>عريض</b></button>
+            <button type="button" data-md="link" title="رابط">رابط</button>
+            <button type="button" data-md="img" title="صورة">صورة</button>
+            <button type="button" data-md="faq" title="مكان الأسئلة الشائعة">مكان الأسئلة</button>
+          </div>
+          <div class="imgpick mdimgs" id="arImgs" hidden>${FB.IMAGES.map((n) => `<button type="button" data-ins="${n}"><img src="${img(n)}" alt="" loading="lazy"></button>`).join('')}</div>
+          <textarea class="mdtext" data-af="body" id="arBody" dir="rtl" spellcheck="false">${esc(a.body)}</textarea>
+          <details class="mdhelp"><summary>طريقة الكتابة</summary>
+            <ul>
+              <li>اتركي سطر فاضي بين كل فقرة والثانية.</li>
+              <li><code>## </code> في بداية السطر = عنوان رئيسي، و <code>### </code> = عنوان فرعي.</li>
+              <li><code>- </code> في بداية السطر = نقطة في قائمة.</li>
+              <li><code>**نص**</code> = نص عريض. <code>[نص](https://…)</code> = رابط. لروابط أقسام الموقع: <code>/#menu</code> الأسعار، <code>/#featured</code> الأكثر طلباً، <code>/#why</code> لماذا نحن، <code>/#faq</code> الأسئلة.</li>
+              <li><code>{{faq}}</code> = مكان قسم الأسئلة الشائعة (لو ما حطيتيه، يظهر في آخر المقال).</li>
+            </ul></details>
+        </div>
+        <div class="prose-preview" id="arPreview" hidden></div>
+      </div>
+
+      <div class="fld"><span class="fld__label">الأسئلة الشائعة <small>تظهر في المقال وتنضاف لقوقل كـ FAQ</small></span>
+        <input data-af="faqTitle" value="${esc(a.faqTitle)}" placeholder="عنوان القسم">
+        <div class="faqs" id="arFaqs">${a.faqs.map(faqRow).join('')}</div>
+        <div><button class="btn btn--ghost btn--sm" type="button" id="arFaqAdd"><svg class="ico"><use href="#i-plus"/></svg>إضافة سؤال</button></div></div>
+
+      <label class="fld"><span class="fld__label">الهاشتاجات <small>اختياري، تظهر أسفل المقال</small></span><input data-af="hashtags" value="${esc(a.hashtags)}" placeholder="#صالون_منزلي_الرياض #بدكير_منزلي"></label>
+      <label class="switch"><input type="checkbox" data-af="published" ${a.published ? 'checked' : ''}><span class="switch__ui"></span><span class="switch__txt">منشور في المدونة <small style="color:var(--muted)">(أطفيه لحفظه كمسودة)</small></span></label>`;
+    const foot = `${isNew ? '' : '<button class="iconbtn iconbtn--danger" type="button" id="arDel" aria-label="حذف المقال"><svg class="ico"><use href="#i-trash"/></svg></button>'}<span class="spacer"></span><button class="btn btn--ghost" type="button" data-close>إلغاء</button><button class="btn btn--primary" type="button" id="arSave">${isNew ? 'إضافة المقال' : 'حفظ'}</button>`;
+    openDrawer(isNew ? 'مقال جديد' : 'تعديل المقال', body, foot, null, true);
+    const box = $('#drawerBody');
+    const ta = $('#arBody');
+    const startJson = JSON.stringify(a);
+    drawerGuard = () => { syncFaqs(); return JSON.stringify(a) !== startJson; };
+
+    const validate = () => {
+      const dup = state.draft.articles.some((x, j) => j !== i && x.slug === a.slug);
+      const bad = !FB.slugOk(a.slug);
+      const h = $('#arSlugHint');
+      h.classList.toggle('is-warn', dup || bad);
+      h.textContent = dup ? 'هذا الرابط مستخدم في مقال ثاني.' : bad ? 'استخدمي حروف إنجليزية صغيرة وأرقام وشرطة (-) بين الكلمات.' : articleUrl(a) + (origSlug && origSlug !== a.slug ? ' — تنبيه: تغيير الرابط يكسر الروابط القديمة للمقال.' : '');
+      $('[data-af="slug"]', box).classList.toggle('is-invalid', dup || bad);
+      const n = a.description.length;
+      const dc = $('#arDescCount');
+      dc.textContent = `${n} حرف${n > 160 ? ' — يُفضّل أقل من 160' : ''}`;
+      dc.style.color = n > 160 ? 'var(--warn)' : '';
+      return !(dup || bad);
+    };
+    validate();
+
+    const syncFaqs = () => {
+      a.faqs = $$('.faqrow', box).map((r) => ({ q: $('[data-fqf="q"]', r).value, a: $('[data-fqf="a"]', r).value }));
+    };
+    const drawFaqs = () => { $('#arFaqs').innerHTML = a.faqs.map(faqRow).join(''); };
+
+    box.addEventListener('input', (e) => {
+      const t = e.target;
+      if (t.dataset.fqf) { syncFaqs(); return; }
+      const f = t.dataset.af;
+      if (!f || t.type === 'checkbox') return;
+      a[f] = f === 'slug' ? t.value.toLowerCase().replace(/\s+/g, '-') : t.value;
+      if (f === 'slug' && t.value !== a.slug) t.value = a.slug;
+      validate();
+    });
+    box.addEventListener('change', (e) => { if (e.target.dataset.af === 'published') a.published = e.target.checked; });
+
+    box.addEventListener('click', (e) => {
+      const cov = e.target.closest('#arCover [data-img]');
+      if (cov) { a.image = cov.dataset.img; $$('#arCover [data-img]', box).forEach((x) => x.setAttribute('aria-pressed', String(x === cov))); return; }
+
+      const m = e.target.closest('#arMode [data-m]');
+      if (m) {
+        const prev = m.dataset.m === 'preview';
+        $$('#arMode [data-m]', box).forEach((x) => x.setAttribute('aria-pressed', String(x === m)));
+        $('#arWrite').hidden = prev; $('#arPreview').hidden = !prev;
+        if (prev) {
+          syncFaqs();
+          $('#arPreview').innerHTML = `<h1>${esc(a.title)}</h1>${FB.render(a.body, a.faqs, a.faqTitle).html}`;
+          $$('#arPreview a').forEach((x) => { x.target = '_blank'; x.rel = 'noopener'; });
+        }
+        return;
+      }
+
+      const ins = e.target.closest('[data-ins]');
+      if (ins) { insertBlock(`![${a.imageAlt || 'وصف الصورة'}](${ins.dataset.ins})`); $('#arImgs').hidden = true; return; }
+
+      const md = e.target.closest('[data-md]');
+      if (md) {
+        const k = md.dataset.md;
+        if (k === 'h2') prefixLine('## ');
+        if (k === 'h3') prefixLine('### ');
+        if (k === 'li') prefixLine('- ');
+        if (k === 'b') wrap('**', '**', 'نص عريض');
+        if (k === 'link') {
+          const s0 = ta.selectionStart, sel = ta.value.slice(s0, ta.selectionEnd) || 'نص الرابط';
+          replaceSel(`[${sel}](https://)`);
+          const u = s0 + sel.length + 3; ta.setSelectionRange(u, u + 8);
+        }
+        if (k === 'img') { $('#arImgs').hidden = !$('#arImgs').hidden; return; }
+        if (k === 'faq') {
+          if (ta.value.includes('{{faq}}')) { toast('مكان الأسئلة موجود في المقال'); return; }
+          insertBlock('{{faq}}');
+        }
+        return;
+      }
+
+      const fqa = e.target.closest('[data-fqa]');
+      if (fqa) {
+        syncFaqs();
+        const j = Number(fqa.closest('[data-fq]').dataset.fq);
+        if (fqa.dataset.fqa === 'del') a.faqs.splice(j, 1);
+        if (fqa.dataset.fqa === 'up' && j > 0) [a.faqs[j - 1], a.faqs[j]] = [a.faqs[j], a.faqs[j - 1]];
+        drawFaqs();
+      }
+    });
+    $('#arFaqAdd').onclick = () => {
+      syncFaqs(); a.faqs.push({ q: '', a: '' }); drawFaqs();
+      const rows = $$('.faqrow', box); $('[data-fqf="q"]', rows[rows.length - 1]).focus();
+    };
+
+    // textarea helpers — keep the browser's undo history where possible
+    function replaceSel(text) {
+      ta.focus();
+      if (!document.execCommand || !document.execCommand('insertText', false, text)) ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end');
+      a.body = ta.value;
+    }
+    function wrap(before, after, ph) {
+      const s0 = ta.selectionStart, sel = ta.value.slice(s0, ta.selectionEnd) || ph;
+      replaceSel(before + sel + after);
+      ta.setSelectionRange(s0 + before.length, s0 + before.length + sel.length);
+    }
+    function prefixLine(prefix) {
+      const v = ta.value, st = v.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+      let en = v.indexOf('\n', ta.selectionEnd); if (en === -1) en = v.length;
+      const lines = v.slice(st, en).split('\n').map((l) => l.replace(/^(#{2,3}\s+|[-•]\s+)/, '')).map((l) => (l.trim() ? prefix + l : l));
+      ta.setSelectionRange(st, en);
+      replaceSel(lines.join('\n'));
+    }
+    function insertBlock(text) {
+      const v = ta.value, pos = ta.selectionEnd;
+      const before = pos && v[pos - 1] !== '\n' ? '\n\n' : (pos > 1 && v[pos - 2] !== '\n' ? '\n' : '');
+      ta.setSelectionRange(pos, pos);
+      replaceSel(before + text + '\n\n');
+    }
+
+    $('#arSave').onclick = () => {
+      syncFaqs();
+      if (!a.title.trim()) { $('[data-af="title"]', box).classList.add('is-invalid'); toast('اكتبي عنوان للمقال'); return; }
+      if (!validate()) { toast('صحّحي رابط المقال'); return; }
+      a.faqs = a.faqs.filter((f) => f.q.trim() && f.a.trim());
+      if (!isNew && JSON.stringify(a) !== JSON.stringify(state.draft.articles[i])) a.updated = C.today();
+      if (isNew) state.draft.articles.unshift(a); else state.draft.articles[i] = a;
+      closeDrawer();
+      changed({ rerender: true });
+      toast(isNew ? 'تمت إضافة المقال — اضغطي «نشر» ليظهر في الموقع' : 'تم حفظ المقال — اضغطي «نشر» لتحديث الموقع');
+    };
+    if (!isNew) $('#arDel').onclick = () => {
+      if (!confirm(`تحذفين مقال «${a.title}»؟`)) return;
+      const snapshot = clone(state.draft);
+      state.draft.articles.splice(i, 1);
+      closeDrawer(); changed({ rerender: true });
+      toast('تم حذف المقال', { label: 'تراجع', run: () => { state.draft = snapshot; changed({ rerender: true }); } });
+    };
+  }
+
   /* ================= SETTINGS ================= */
   function viewSettings() {
     const d = state.draft, s = d.settings;
@@ -914,10 +1162,161 @@
     };
   }
 
+  /* ================= DELIVERY ZONES ================= */
+  const feeMode = (z) => (z.fee === null ? 'ask' : C.num(z.fee) === 0 ? 'free' : 'fixed');
+  function viewZones() {
+    const zones = state.draft.zones;
+    const total = zones.reduce((s, z) => s + z.areas.length, 0);
+    return `
+      <div class="view-head">
+        <div><h1>مناطق التوصيل</h1><p>حدّدي رسوم كل منطقة وأحياءها. تظهر للعميلة في سلة الطلب وتنضاف للإجمالي، وتتحدث في الأسئلة الشائعة بعد «نشر».</p></div>
+        <div class="view-head__btns"><button class="btn btn--primary" type="button" data-za="new"><svg class="ico"><use href="#i-plus"/></svg>منطقة جديدة</button></div>
+      </div>
+      <div class="toolbar"><label class="search"><svg class="ico"><use href="#i-search"/></svg><input type="search" placeholder="ابحثي عن حي…" data-role="zsearch" aria-label="بحث عن حي"></label><span class="fld__hint">${total} حي في ${zones.length} مناطق</span></div>
+      ${zones.map((z, i) => `<div class="card zone" data-zi="${i}">
+        <div class="card__head">
+          <input class="zone__name" data-zf="name" value="${esc(z.name)}" aria-label="اسم المنطقة" placeholder="اسم المنطقة">
+          <div class="crow__btns">
+            <button class="iconbtn" type="button" data-za="up" aria-label="لأعلى" ${i ? '' : 'disabled'}><svg class="ico"><use href="#i-up"/></svg></button>
+            <button class="iconbtn iconbtn--danger" type="button" data-za="del" aria-label="حذف المنطقة"><svg class="ico"><use href="#i-trash"/></svg></button>
+          </div>
+        </div>
+        <div class="card__body">
+          <div class="zone__fee">
+            <div class="seg">${[['free', 'توصيل مجاني'], ['fixed', 'رسوم ثابتة'], ['ask', 'حسب الموقع']].map(([k, l]) => `<button type="button" data-zmode="${k}" aria-pressed="${feeMode(z) === k}">${l}</button>`).join('')}</div>
+            ${feeMode(z) === 'fixed' ? `<span class="suffix" data-suffix="ريال"><input class="input" type="text" dir="ltr" inputmode="decimal" data-zf="fee" value="${C.num(z.fee)}" style="width:130px"></span>` : ''}
+            <span class="fld__hint">${feeMode(z) === 'free' ? 'العميلة تشوف «التوصيل مجاني».' : feeMode(z) === 'ask' ? 'العميلة تشوف «نبلغكِ بالرسوم قبل التأكيد».' : 'تنضاف تلقائياً لإجمالي الطلب.'}</span>
+          </div>
+          <div class="areas">${z.areas.map((a, k) => `<span class="area" data-area="${esc(a)}">${esc(a)}<button type="button" data-zdel="${k}" aria-label="حذف ${esc(a)}"><svg class="ico"><use href="#i-close"/></svg></button></span>`).join('') || '<span class="fld__hint">ما فيه أحياء، أضيفي تحت.</span>'}</div>
+          <form class="line" data-zadd><input class="input" placeholder="أضيفي حي (أو عدة أحياء بينها فاصلة)" aria-label="إضافة حي"><button class="btn btn--soft" type="submit"><svg class="ico"><use href="#i-plus"/></svg>إضافة</button></form>
+        </div>
+      </div>`).join('')}`;
+  }
+
+  document.addEventListener('submit', (e) => {
+    const f = e.target.closest('[data-zadd]');
+    if (!f) return;
+    e.preventDefault();
+    const z = state.draft.zones[Number(f.closest('[data-zi]').dataset.zi)];
+    const names = f.querySelector('input').value.split(/[،,\n]/).map((x) => x.trim()).filter(Boolean);
+    if (!names.length) return;
+    const moved = [];
+    names.forEach((n) => {
+      state.draft.zones.forEach((o) => { if (o !== z && o.areas.includes(n)) { o.areas = o.areas.filter((a) => a !== n); moved.push(`${n} من «${o.name}»`); } });
+      if (!z.areas.includes(n)) z.areas.push(n);
+    });
+    changed({ rerender: true });
+    toast(moved.length ? `تم النقل: ${moved.join('، ')}` : names.length === 1 ? `تمت إضافة ${names[0]}` : `تمت إضافة ${names.length} أحياء`);
+    const inp = $(`[data-zi="${state.draft.zones.indexOf(z)}"] [data-zadd] input`); if (inp) inp.focus();
+  });
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.dataset.role === 'zsearch') {
+      const q = t.value.trim();
+      $$('.area').forEach((a) => a.classList.toggle('is-hit', !!q && a.dataset.area.includes(q)));
+      const hit = q && $('.area.is-hit'); if (hit) hit.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
+    const zf = t.dataset.zf;
+    if (!zf) return;
+    const z = state.draft.zones[Number(t.closest('[data-zi]').dataset.zi)];
+    z[zf] = zf === 'fee' ? C.num(t.value) : t.value;
+    changed();
+  });
+  document.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-zi]');
+    const del = e.target.closest('[data-zdel]');
+    const mode = e.target.closest('[data-zmode]');
+    const za = e.target.closest('[data-za]');
+    if (!del && !mode && !za) return;
+    const zones = state.draft.zones;
+    if (za && za.dataset.za === 'new') {
+      zones.push({ id: uid('z'), name: 'منطقة جديدة', fee: null, areas: [] });
+      changed({ rerender: true });
+      const n = $$('.zone__name'); n[n.length - 1].select();
+      return;
+    }
+    if (!card) return;
+    const i = Number(card.dataset.zi), z = zones[i];
+    if (del) { const name = z.areas[Number(del.dataset.zdel)]; const snap = clone(state.draft); z.areas.splice(Number(del.dataset.zdel), 1); changed({ rerender: true }); toast(`تم حذف ${name}`, { label: 'تراجع', run: () => { state.draft = snap; changed({ rerender: true }); } }); }
+    if (mode) {
+      const m = mode.dataset.zmode;
+      z.fee = m === 'free' ? 0 : m === 'ask' ? null : (C.num(z.fee) || 25);
+      changed({ rerender: true });
+      if (m === 'fixed') { const f = $(`[data-zi="${i}"] [data-zf="fee"]`); if (f) { f.focus(); f.select(); } }
+    }
+    if (za && za.dataset.za === 'up' && i > 0) { [zones[i - 1], zones[i]] = [zones[i], zones[i - 1]]; changed({ rerender: true }); }
+    if (za && za.dataset.za === 'del') {
+      const snap = clone(state.draft);
+      zones.splice(i, 1); changed({ rerender: true });
+      toast(`تم حذف «${z.name}»`, { label: 'تراجع', run: () => { state.draft = snap; changed({ rerender: true }); } });
+    }
+  });
+
+  /* ================= POLICY ================= */
+  function viewPolicy() {
+    const p = state.draft.policy;
+    return `
+      <div class="view-head">
+        <div><h1>السياسات</h1><p>سياسة الحجز والإلغاء اللي تظهر في الموقع. كل سطر في البند = نقطة. اضغطي «معاينة» تشوفين الشكل قبل النشر.</p></div>
+        <div class="view-head__btns"><button class="btn btn--primary" type="button" data-pa2="add"><svg class="ico"><use href="#i-plus"/></svg>بند جديد</button></div>
+      </div>
+      <div class="card"><div class="card__head"><h2>المقدمة</h2></div><div class="card__body">
+        <div class="fld-row">
+          <label class="fld"><span class="fld__label">العنوان</span><input data-pol="title" value="${esc(p.title)}"></label>
+          <label class="fld"><span class="fld__label">جملة قصيرة تحت العنوان</span><input data-pol="tagline" value="${esc(p.tagline)}"></label>
+        </div>
+        <label class="fld"><span class="fld__label">مقدمة</span><textarea data-pol="intro" rows="2">${esc(p.intro)}</textarea></label>
+      </div></div>
+      ${p.sections.map((x, i) => `<div class="card" data-psi="${i}">
+        <div class="card__head"><span class="policy-num">${i + 1}</span><input class="zone__name" data-ps="title" value="${esc(x.title)}" placeholder="عنوان البند" aria-label="عنوان البند">
+          <div class="crow__btns">
+            <button class="iconbtn" type="button" data-pa2="up" aria-label="لأعلى" ${i ? '' : 'disabled'}><svg class="ico"><use href="#i-up"/></svg></button>
+            <button class="iconbtn iconbtn--danger" type="button" data-pa2="del" aria-label="حذف البند"><svg class="ico"><use href="#i-trash"/></svg></button>
+          </div></div>
+        <div class="card__body"><label class="fld"><span class="fld__label">النقاط <small>كل سطر نقطة</small></span><textarea data-ps="items" rows="${Math.max(3, x.items.length + 1)}">${esc(x.items.join('\n'))}</textarea></label></div>
+      </div>`).join('')}
+      <div class="card"><div class="card__head"><h2>الخاتمة</h2></div><div class="card__body">
+        <label class="fld"><span class="fld__label">جملة الموافقة</span><textarea data-pol="agree" rows="2">${esc(p.agree)}</textarea></label>
+        <label class="fld"><span class="fld__label">كلمة أخيرة</span><textarea data-pol="outro" rows="2">${esc(p.outro)}</textarea></label>
+      </div></div>`;
+  }
+
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.dataset.pol) { state.draft.policy[t.dataset.pol] = t.value; changed(); return; }
+    if (t.dataset.ps) {
+      const x = state.draft.policy.sections[Number(t.closest('[data-psi]').dataset.psi)];
+      if (t.dataset.ps === 'items') x.items = t.value.split('\n').map((l) => l.trim()).filter(Boolean);
+      else x.title = t.value;
+      changed();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pa2]');
+    if (!b) return;
+    const list = state.draft.policy.sections;
+    if (b.dataset.pa2 === 'add') {
+      list.push({ title: '', items: [] }); changed({ rerender: true });
+      const t = $$('[data-ps="title"]'); t[t.length - 1].focus();
+      return;
+    }
+    const i = Number(b.closest('[data-psi]').dataset.psi);
+    if (b.dataset.pa2 === 'up' && i > 0) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; changed({ rerender: true }); }
+    if (b.dataset.pa2 === 'del') {
+      const snap = clone(state.draft);
+      const name = list[i].title || 'البند';
+      list.splice(i, 1); changed({ rerender: true });
+      toast(`تم حذف «${name}»`, { label: 'تراجع', run: () => { state.draft = snap; changed({ rerender: true }); } });
+    }
+  });
+
   /* ================= drawer ================= */
-  let drawerOnClose = null, lastFocus = null;
-  function openDrawer(title, body, foot, onClose) {
+  let drawerOnClose = null, lastFocus = null, drawerGuard = null;
+  function openDrawer(title, body, foot, onClose, wide) {
     const dr = $('#drawer');
+    dr.classList.toggle('drawer--wide', !!wide);
+    drawerGuard = null;
     const wasOpen = !dr.hidden;
     if (!wasOpen) lastFocus = document.activeElement;
     // replace body node so old listeners are dropped
@@ -933,17 +1332,19 @@
     document.documentElement.style.overflow = 'hidden';
     if (!wasOpen) setTimeout(() => { const f = $('input, textarea, select', fresh); if (f && window.innerWidth > 640) f.focus(); }, 60);
   }
-  function closeDrawer() {
+  function closeDrawer(ask) {
     const dr = $('#drawer');
     if (dr.hidden) return;
+    if (ask && drawerGuard && drawerGuard() && !confirm('عندكِ تعديلات على المقال ما انحفظت. تطلعين بدونها؟')) return;
+    drawerGuard = null;
     dr.hidden = true;
     document.documentElement.style.overflow = '';
     const cb = drawerOnClose; drawerOnClose = null;
     if (cb) cb();
     if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
   }
-  $('#drawer').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeDrawer(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer').hidden) closeDrawer(); });
+  $('#drawer').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeDrawer(true); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer').hidden) closeDrawer(true); });
 
   /* ================= global actions ================= */
   document.addEventListener('click', async (e) => {
@@ -959,6 +1360,7 @@
     if (act === 'new-coupon') openCoupon();
     if (act === 'new-featured') openFeatured();
     if (act === 'new-category') openCategory();
+    if (act === 'new-article') openArticle();
     if (act === 'ann-add') { state.draft.settings.announcements.push(''); changed({ rerender: true }); const ins = $$('[data-ann]'); ins[ins.length - 1].focus(); }
     if (act === 'preview') preview();
     if (act === 'publish') publish();
@@ -979,8 +1381,23 @@
     window.open('/?preview=1#menu', '_blank');
   }
 
+  // the draft holds articles alongside the catalog; they are saved to separate files
+  function splitDraft() {
+    const { articles, ...catalog } = state.draft;
+    return { catalog, blog: { articles: articles || [] } };
+  }
+
   function problems() {
     const out = [];
+    state.draft.zones.forEach((z) => { if (!z.name.trim()) out.push('منطقة توصيل بدون اسم'); });
+    state.draft.policy.sections.forEach((x, i) => { if (!x.title.trim()) out.push(`البند ${i + 1} في السياسات بدون عنوان`); });
+    const slugs = new Set();
+    state.draft.articles.forEach((a) => {
+      if (!a.title.trim()) out.push('مقال بدون عنوان');
+      if (!FB.slugOk(a.slug)) out.push(`رابط المقال «${a.title}» غير صالح`);
+      if (slugs.has(a.slug)) out.push(`الرابط ${a.slug} مستخدم في أكثر من مقال`);
+      slugs.add(a.slug);
+    });
     state.draft.products.forEach((p) => {
       if (!p.name.trim()) out.push('خدمة بدون اسم');
       if (!(C.num(p.price) > 0)) out.push(`«${p.name}» بدون سعر`);
@@ -993,23 +1410,30 @@
   async function publish() {
     const issues = problems();
     if (issues.length) { toast('صحّحي أولاً: ' + issues[0]); return; }
+    const { catalog, blog } = splitDraft();
     if (state.mode === 'local') {
-      const blob = new Blob([JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), ...state.draft }, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'catalog.json'; a.click();
+      const dl = (data, name) => {
+        const blob = new Blob([JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), ...data }, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+      };
+      dl(catalog, 'catalog.json');
+      setTimeout(() => dl(blog, 'blog.json'), 400);
       return;
     }
     const btn = $('#publishBtn');
     btn.disabled = true; btn.innerHTML = '<span class="spin"></span><span>جاري النشر…</span>';
     try {
-      let r = await api('save', { catalog: state.draft, sha: state.sha });
+      const payload = { catalog, sha: state.sha, blog, blogSha: state.blogSha };
+      let r = await api('save', payload);
       if (r.status === 409) {
         if (!confirm('أحد عدّل البيانات من جهاز ثاني بعد ما فتحتي اللوحة. تبين تنشرين نسختكِ فوقها؟')) return;
-        r = await api('save', { catalog: state.draft, sha: state.sha, force: true });
+        r = await api('save', { ...payload, force: true });
       }
       if (r.status === 401) { toast('انتهت الجلسة، سجّلي دخول مرة ثانية'); forgetPw(); setTimeout(() => location.reload(), 1500); return; }
       if (r.status !== 200) { toast(r.data.error || 'تعذّر النشر، حاولي مرة ثانية'); return; }
       state.sha = r.data.sha;
-      state.original = normalize(r.data.catalog);
+      if (r.data.blogSha) state.blogSha = r.data.blogSha;
+      state.original = normalize({ ...r.data.catalog, articles: (r.data.blog || blog).articles });
       state.draft = clone(state.original);
       localStorage.removeItem(DRAFT_KEY);
       changed({ rerender: true });

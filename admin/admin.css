@@ -398,3 +398,56 @@ a { color: inherit; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+
+/* ============ blog editor ============ */
+.drawer--wide .drawer__panel { width: min(100%, 880px); }
+.seg--sm button { height: 30px; font-size: .82rem; padding: 0 12px; }
+.fld__label .seg { font-weight: 400; }
+.mdbar { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; background: var(--sand-soft); border: 1px solid var(--line-strong); border-bottom: 0; border-radius: 12px 12px 0 0; }
+.mdbar button { height: 32px; padding: 0 10px; border-radius: 8px; font-size: .84rem; color: var(--ink); }
+.mdbar button:hover { background: #fff; }
+.mdimgs { padding: 8px; border-inline: 1px solid var(--line-strong); background: #fff; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); }
+.fld textarea.mdtext { width: 100%; min-height: 420px; border-radius: 0 0 12px 12px; font-size: .95rem; line-height: 1.9; }
+.mdhelp { font-size: .82rem; color: var(--muted); margin-top: 6px; }
+.mdhelp summary { cursor: pointer; }
+.mdhelp ul { margin: 6px 0 0; padding-inline-start: 20px; display: grid; gap: 4px; }
+.mdhelp code { background: var(--sand-soft); color: var(--ink); padding: 0 5px; border-radius: 5px; direction: ltr; unicode-bidi: isolate; }
+.faqs { display: grid; gap: 10px; }
+.faqrow { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.faqrow__head { display: flex; align-items: center; gap: 2px; font-size: .84rem; }
+.faqrow__head .spacer { flex: 1; }
+.arow { cursor: pointer; }
+.arow img { border-radius: 12px; }
+.arow p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+.prose-preview { border: 1px solid var(--line); border-radius: 12px; padding: 18px 22px; background: #fff; line-height: 2; max-height: 70vh; overflow-y: auto; }
+.prose-preview h1 { font-family: "Amiri", serif; font-size: 1.8rem; line-height: 1.4; margin-bottom: .6em; }
+.prose-preview h2 { font-family: "Amiri", serif; font-size: 1.45rem; margin: 1.4em 0 .4em; }
+.prose-preview h3 { font-size: 1.08rem; font-weight: 600; color: var(--olive); margin: 1.2em 0 .3em; }
+.prose-preview p, .prose-preview ul { margin: 0 0 .9em; }
+.prose-preview ul { padding-inline-start: 1.3em; list-style: disc; }
+.prose-preview li { margin-bottom: .3em; }
+.prose-preview a { color: var(--olive); text-decoration: underline; }
+.prose-preview strong { font-weight: 600; }
+.prose-preview figure { margin: 1em 0; }
+.prose-preview figure img { width: 100%; max-height: 360px; object-fit: cover; border-radius: 10px; }
+.prose-preview figcaption { font-size: .8rem; color: var(--muted); text-align: center; }
+.prose-preview .post-faq { background: var(--bg); border-radius: 12px; padding: 4px 16px 8px; margin: 1.2em 0; }
+.prose-preview .post-faq details { border-top: 1px solid var(--line); padding: 10px 0; }
+.prose-preview .post-faq summary { cursor: pointer; font-weight: 600; }
+
+/* ---------- Zones + policy ---------- */
+.zone__name { flex: 1; min-width: 0; font: inherit; font-weight: 600; font-size: 1.05rem; border: 1px solid transparent; border-radius: 10px; padding: 6px 10px; background: transparent; outline: none; }
+.zone__name:hover { border-color: var(--line); }
+.zone__name:focus { border-color: var(--olive); background: #fff; }
+.zone__fee { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.areas { display: flex; flex-wrap: wrap; gap: 6px; }
+.area { display: inline-flex; align-items: center; gap: 2px; height: 32px; padding-inline: 12px 4px; border-radius: 99px; background: var(--sand-soft); font-size: .86rem; transition: background-color .2s, box-shadow .2s; }
+.area button { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.area button .ico { width: 14px; height: 14px; }
+.area button:hover { background: var(--warn-bg); color: var(--warn); }
+.area.is-hit { background: var(--olive); color: #fff; box-shadow: 0 0 0 3px rgba(110, 105, 78, .25); }
+.area.is-hit button { color: #fff; }
+.iconbtn:disabled { opacity: .3; pointer-events: none; }
+.policy-num { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--sand-soft); color: var(--olive); font-weight: 600; font-size: .85rem; }
+

@@ -485,6 +485,21 @@ html.js .steps__list:not(.is-in)::before { --line-p: 0; }
 .policy__sign { font-family: var(--f-display); font-size: 1.15rem; color: var(--olive); line-height: 1.7; margin-top: 6px; }
 .policy__sign span { font-family: var(--f-latin); font-size: 1.25rem; }
 .footer__policy { font-size: .85rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.footer__nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; font-size: .88rem; color: var(--olive); }
+.footer__nav a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Home salon overview ---------- */
+.about { background: var(--paper); }
+.about__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.about__card { display: grid; align-content: start; gap: 10px; padding: 26px 24px; border-radius: var(--radius); background: var(--ivory); border: 1px solid var(--line); }
+.about__card h3 { font-family: var(--f-display); font-size: 1.3rem; line-height: 1.5; color: var(--olive-ink); }
+.about__card p { color: var(--muted); font-size: .96rem; }
+.about__link { margin-top: 4px; justify-self: start; color: var(--olive); font-weight: 500; font-size: .94rem; text-decoration: underline; text-underline-offset: 4px; padding-block: 6px; }
+.about__reads { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 14px; margin-top: 36px; font-size: .95rem; color: var(--muted); }
+.about__reads a { padding: 10px 18px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--olive-ink); transition: background-color .3s, border-color .3s; }
+.about__reads a:hover { background: var(--ivory); border-color: var(--olive); }
+@media (max-width: 1080px) { .about__grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .about__grid { grid-template-columns: 1fr; } .about__reads p { width: 100%; text-align: center; } }
 
 /* =========================================================
    Closing CTA

@@ -57,5 +57,9 @@
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-  root.FECore = { today, onSale, priceOf, pctOff, daysLeft, applyCoupon, couponLabel, esc, num };
-})(window);
+  /* Delivery zones: fee 0 = free, a number = fixed fee, null = decided per location */
+  const zoneOf = (catalog, district) => ((catalog && catalog.zones) || []).find((z) => (z.areas || []).includes(district)) || null;
+  const zoneFee = (z) => (!z || z.fee === null || z.fee === undefined || z.fee === '' ? null : num(z.fee));
+
+  root.FECore = { today, onSale, priceOf, pctOff, daysLeft, applyCoupon, couponLabel, esc, num, zoneOf, zoneFee };
+})(typeof window !== 'undefined' ? window : globalThis);

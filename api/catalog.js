@@ -1,5 +1,6 @@
 /* Feminine Essence — admin API
-   POST { action: 'login' | 'load' | 'save', password, catalog?, sha? }
+   POST { action: 'login' | 'load' | 'save', password, catalog?, sha?, blog?, blogSha? }
+   Prices/offers live in data/catalog.json, articles in data/blog.json; a save only commits the files that changed.
 
    Environment variables (Vercel → Project → Settings → Environment Variables):
      ADMIN_PASSWORD  password the owner types in /admin
@@ -10,7 +11,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 const FILE = 'data/catalog.json';
-const MAX_BYTES = 300 * 1024;
+const BLOG_FILE = 'data/blog.json';
+const MAX_BYTES = 1500 * 1024;
 
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -71,9 +73,51 @@ function clean(cat) {
       code: str(c.code, 30).toUpperCase().replace(/\s+/g, ''), type: c.type === 'fixed' ? 'fixed' : 'percent',
       value: c.type === 'fixed' ? num(c.value) : Math.min(100, num(c.value)), minOrder: num(c.minOrder),
       starts: date(c.starts), expires: date(c.expires), categories: ids(c.categories), active: c.active !== false, note: str(c.note, 120)
-    })).filter((c) => c.code && c.value > 0)
+    })).filter((c) => c.code && c.value > 0),
+    zones: (cat.zones || []).map((z) => ({
+      id: str(z.id, 40), name: str(z.name, 60),
+      fee: z.fee === null || z.fee === undefined || z.fee === '' ? null : num(z.fee),
+      areas: [...new Set((Array.isArray(z.areas) ? z.areas : []).map((a) => str(a, 60).trim()).filter(Boolean))].slice(0, 300)
+    })).filter((z) => z.id && z.name).slice(0, 20),
+    policy: cleanPolicy(cat.policy)
   };
 }
+
+function cleanPolicy(p) {
+  if (!p || typeof p !== 'object') return null;
+  const str = (v, max = 600) => String(v == null ? '' : v).slice(0, max).trim();
+  return {
+    title: str(p.title, 80), tagline: str(p.tagline, 120), intro: str(p.intro, 400),
+    sections: (Array.isArray(p.sections) ? p.sections : []).map((x) => ({
+      title: str(x && x.title, 100),
+      items: (Array.isArray(x && x.items) ? x.items : []).map((i) => str(i, 600)).filter(Boolean).slice(0, 20)
+    })).filter((x) => x.title).slice(0, 20),
+    agree: str(p.agree, 300), outro: str(p.outro, 400)
+  };
+}
+
+function cleanBlog(blog) {
+  const str = (v, max = 400) => String(v == null ? '' : v).slice(0, max);
+  const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '');
+  const seen = new Set();
+  return {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    articles: (Array.isArray(blog && blog.articles) ? blog.articles : []).map((a) => ({
+      id: str(a.id, 40),
+      slug: str(a.slug, 100).toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, ''),
+      title: str(a.title, 160), category: str(a.category, 60), description: str(a.description, 320),
+      image: str(a.image, 300), imageAlt: str(a.imageAlt, 200), date: date(a.date), updated: date(a.updated),
+      published: a.published !== false, hashtags: str(a.hashtags, 400),
+      body: str(a.body, 120000), faqTitle: str(a.faqTitle, 120),
+      faqs: (Array.isArray(a.faqs) ? a.faqs : []).map((f) => ({ q: str(f && f.q, 300), a: str(f && f.a, 2000) })).filter((f) => f.q.trim() && f.a.trim()).slice(0, 30)
+    })).filter((a) => a.id && a.slug && a.title && !seen.has(a.slug) && seen.add(a.slug)).slice(0, 300)
+  };
+}
+
+const decode = (b) => JSON.parse(Buffer.from(b.content, 'base64').toString('utf8'));
+// compare without the timestamp so an untouched file is not re-committed
+const same = (a, b) => JSON.stringify({ ...a, updatedAt: 0 }) === JSON.stringify({ ...b, updatedAt: 0 });
 
 export default {
   async fetch(request) {
@@ -97,28 +141,50 @@ export default {
     const branch = process.env.GITHUB_BRANCH || 'main';
 
     if (body.action === 'load') {
-      const r = await gh(`contents/${FILE}?ref=${branch}`);
+      const [r, b] = await Promise.all([gh(`contents/${FILE}?ref=${branch}`), gh(`contents/${BLOG_FILE}?ref=${branch}`)]);
       if (r.status !== 200) return json({ error: 'تعذّر قراءة البيانات من GitHub', detail: r.body.message }, 502);
-      const catalog = JSON.parse(Buffer.from(r.body.content, 'base64').toString('utf8'));
-      return json({ catalog, sha: r.body.sha });
+      if (b.status !== 200 && b.status !== 404) return json({ error: 'تعذّر قراءة المقالات من GitHub', detail: b.body.message }, 502);
+      return json({
+        catalog: decode(r.body), sha: r.body.sha,
+        blog: b.status === 200 ? decode(b.body) : { articles: [] }, blogSha: b.status === 200 ? b.body.sha : null
+      });
     }
 
     if (body.action === 'save') {
       if (!body.catalog || typeof body.catalog !== 'object') return json({ error: 'لا توجد بيانات للحفظ' }, 400);
-      const data = clean(body.catalog);
-      // always write on top of the latest version; the dashboard sends the sha it loaded to detect clashes
-      const cur = await gh(`contents/${FILE}?ref=${branch}`);
-      if (cur.status !== 200) return json({ error: 'تعذّر قراءة البيانات من GitHub', detail: cur.body.message }, 502);
-      if (body.sha && body.sha !== cur.body.sha && !body.force) {
-        return json({ error: 'conflict', message: 'تم تعديل البيانات من جهاز آخر بعد فتحكِ للوحة.' }, 409);
+      const files = [{ path: FILE, data: clean(body.catalog), sha: body.sha, msg: 'Update prices & offers from admin dashboard' }];
+      if (body.blog && typeof body.blog === 'object') files.push({ path: BLOG_FILE, data: cleanBlog(body.blog), sha: body.blogSha, msg: 'Update blog articles from admin dashboard' });
+
+      // read the latest version of each file; the dashboard sends the sha it loaded to detect clashes
+      const cur = await Promise.all(files.map((f) => gh(`contents/${f.path}?ref=${branch}`)));
+      for (let i = 0; i < files.length; i++) {
+        const c = cur[i];
+        if (c.status === 404 && files[i].path === BLOG_FILE) { files[i].cur = null; continue; }
+        if (c.status !== 200) return json({ error: 'تعذّر قراءة البيانات من GitHub', detail: c.body.message }, 502);
+        files[i].cur = c.body;
+        if (files[i].sha && files[i].sha !== c.body.sha && !body.force) {
+          return json({ error: 'conflict', message: 'تم تعديل البيانات من جهاز آخر بعد فتحكِ للوحة.' }, 409);
+        }
       }
-      const content = Buffer.from(JSON.stringify(data, null, 2) + '\n', 'utf8').toString('base64');
-      const r = await gh(`contents/${FILE}`, {
-        method: 'PUT',
-        body: JSON.stringify({ message: 'Update prices & offers from admin dashboard', content, sha: cur.body.sha, branch })
-      });
-      if (r.status !== 200 && r.status !== 201) return json({ error: 'تعذّر الحفظ على GitHub', detail: r.body.message }, 502);
-      return json({ ok: true, sha: r.body.content && r.body.content.sha, catalog: data });
+
+      const out = { ok: true };
+      for (const f of files) {
+        const isBlog = f.path === BLOG_FILE;
+        let sha = f.cur ? f.cur.sha : null;
+        let data = f.data;
+        if (f.cur && same(decode(f.cur), f.data)) data = decode(f.cur);
+        else {
+          const content = Buffer.from(JSON.stringify(f.data, null, 2) + '\n', 'utf8').toString('base64');
+          const r = await gh(`contents/${f.path}`, {
+            method: 'PUT',
+            body: JSON.stringify({ message: f.msg, content, branch, ...(sha ? { sha } : {}) })
+          });
+          if (r.status !== 200 && r.status !== 201) return json({ error: 'تعذّر الحفظ على GitHub', detail: r.body.message }, 502);
+          sha = r.body.content && r.body.content.sha;
+        }
+        if (isBlog) { out.blog = data; out.blogSha = sha; } else { out.catalog = data; out.sha = sha; }
+      }
+      return json(out);
     }
 
     return json({ error: 'إجراء غير معروف' }, 400);

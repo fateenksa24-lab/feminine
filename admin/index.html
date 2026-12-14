@@ -35,6 +35,8 @@
   <symbol id="i-spark" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Zm7 12 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></symbol>
   <symbol id="i-cloud" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M7 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.4 1.5A3.8 3.8 0 0 1 17.5 18H7Zm5-7v6m-2.5-3.5L12 11l2.5 2.5"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm7 0v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></g></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></symbol>
 </svg>
 
@@ -43,7 +45,7 @@
   <form class="login__card" id="loginForm" autocomplete="on">
     <img src="/assets/brand/logo-olive.svg" alt="Feminine Essence" width="190" height="22">
     <h1>لوحة التحكم</h1>
-    <p class="login__lead">الأسعار والعروض وكوبونات الخصم، كلها من مكان واحد.</p>
+    <p class="login__lead">الأسعار والعروض والتوصيل والسياسات، كلها من مكان واحد.</p>
     <label class="fld">
       <span class="fld__label">كلمة المرور</span>
       <input type="password" id="pw" autocomplete="current-password" required autofocus>
@@ -72,7 +74,10 @@
     <nav class="nav" role="tablist" aria-label="أقسام اللوحة">
       <button class="nav__tab" role="tab" data-view="products" aria-selected="true"><svg class="ico"><use href="#i-tag"/></svg>الخدمات والأسعار</button>
       <button class="nav__tab" role="tab" data-view="coupons" aria-selected="false"><svg class="ico"><use href="#i-ticket"/></svg>كوبونات الخصم<span class="nav__count" id="couponCount" hidden></span></button>
+      <button class="nav__tab" role="tab" data-view="zones" aria-selected="false"><svg class="ico"><use href="#i-pin"/></svg>مناطق التوصيل</button>
+      <button class="nav__tab" role="tab" data-view="policy" aria-selected="false"><svg class="ico"><use href="#i-doc"/></svg>السياسات</button>
       <button class="nav__tab" role="tab" data-view="storefront" aria-selected="false"><svg class="ico"><use href="#i-store"/></svg>واجهة الموقع</button>
+      <button class="nav__tab" role="tab" data-view="blog" aria-selected="false"><svg class="ico"><use href="#i-doc"/></svg>المدونة</button>
       <button class="nav__tab" role="tab" data-view="settings" aria-selected="false"><svg class="ico"><use href="#i-gear"/></svg>الإعدادات</button>
     </nav>
   </header>
@@ -115,6 +120,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastAction" hidden></button></div>
 
 <script src="/js/catalog-core.js"></script>
+<script src="/js/blog-core.js"></script>
 <script src="/admin/admin.js"></script>
 </body>
 </html>

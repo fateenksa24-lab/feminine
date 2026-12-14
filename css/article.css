@@ -1,0 +1,52 @@
+/* Feminine Essence — article pages (extends styles.css) */
+.art-page { background: var(--paper); }
+.art-header { position: sticky; top: 0; z-index: 20; background: rgba(253, 250, 246, .92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.art-header__inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
+.art-header .header__logo img { width: 150px; height: auto; }
+
+.art { max-width: 760px; padding-block: 24px 72px; }
+.art-crumbs { display: flex; flex-wrap: wrap; gap: 8px; font-size: .85rem; color: var(--muted); margin-bottom: 28px; }
+.art-crumbs a { color: var(--olive); text-decoration: underline; text-underline-offset: 3px; }
+
+.art-head h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(1.8rem, 4.6vw, 2.6rem); line-height: 1.45; margin-top: 10px; }
+.art-meta { margin-top: 12px; font-size: .85rem; color: var(--muted); }
+.art-lead { margin-top: 18px; font-size: 1.1rem; color: var(--olive-ink); }
+
+.art-hero { margin: 28px 0 0; border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 10; background: var(--sand-soft); }
+.art-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.art-toc { margin-top: 28px; padding: 20px 24px; border-radius: var(--radius-sm); background: var(--ivory); border: 1px solid var(--line); }
+.art-toc p { font-weight: 600; color: var(--olive-ink); }
+.art-toc ol { margin: 10px 0 0; padding-inline-start: 22px; display: grid; gap: 4px; }
+.art-toc a { color: var(--olive); }
+.art-toc a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.art-body { margin-top: 12px; font-size: 1.04rem; }
+.art-body h2 { font-family: var(--f-display); font-weight: 700; font-size: clamp(1.45rem, 3.2vw, 1.85rem); line-height: 1.5; margin-top: 44px; scroll-margin-top: 84px; }
+.art-body h3 { font-size: 1.12rem; font-weight: 600; color: var(--olive); margin-top: 24px; }
+.art-body p { margin-top: 12px; }
+.art-body ul, .art-body ol { margin: 12px 0 0; padding-inline-start: 24px; display: grid; gap: 8px; }
+.art-body a { color: var(--olive); text-decoration: underline; text-underline-offset: 3px; }
+.art-body strong { color: var(--olive-ink); font-weight: 600; }
+.art-note { padding: 14px 18px; border-radius: var(--radius-sm); background: var(--ivory); border-inline-start: 3px solid var(--khaki); font-size: .96rem; }
+
+.art-table { margin-top: 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.art-table table { width: 100%; border-collapse: collapse; font-size: .98rem; }
+.art-table th, .art-table td { padding: 12px 16px; text-align: start; border-bottom: 1px solid var(--line); }
+.art-table th { background: var(--sand-soft); font-weight: 600; }
+.art-table tr:last-child td { border-bottom: 0; }
+
+.art-cta { margin-top: 56px; padding: 32px 28px; border-radius: var(--radius); background: var(--olive); color: var(--sand-soft); text-align: center; }
+.art-cta h2 { font-family: var(--f-display); font-size: clamp(1.5rem, 3.4vw, 1.9rem); color: #fff; }
+.art-cta p { margin-top: 8px; opacity: .9; }
+.art-cta__btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 22px; }
+.art-cta .btn--primary { background: var(--sand-soft); color: var(--olive-ink); }
+.art-cta .btn--ghost { color: var(--sand-soft); border-color: rgba(239, 227, 211, .5); background: transparent; }
+
+.art-related { margin-top: 48px; display: grid; gap: 10px; }
+.art-related h2 { font-family: var(--f-display); font-size: 1.4rem; margin-bottom: 4px; }
+.art-related a { padding: 14px 18px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); color: var(--olive-ink); transition: background-color .3s, border-color .3s; }
+.art-related a:hover { background: var(--ivory); border-color: var(--olive); }
+
+.art-footer { padding-bottom: 48px; }
+@media (max-width: 640px) { .art-header .btn { padding: 0 .9em; font-size: .88rem; } .art-cta__btns .btn { width: 100%; } }

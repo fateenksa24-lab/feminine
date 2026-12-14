@@ -146,6 +146,8 @@
       }).join('');
     }
     window.__saleLabel = saleLabel;
+    renderZones(cat);
+    renderPolicy(cat);
 
     if (isPreview) {
       const bar = document.createElement('div');
@@ -153,6 +155,51 @@
       bar.textContent = 'وضع المعاينة — هذه التغييرات لم تُنشر بعد';
       document.body.prepend(bar);
     }
+  }
+
+  /* Delivery zones: district picker + FAQ lists (edited from /admin) */
+  function renderZones(cat) {
+    const zones = (cat.zones || []).filter((z) => (z.areas || []).length);
+    if (!zones.length) return;
+    const feeTxt = (z) => { const f = C.zoneFee(z); return f === 0 ? 'توصيل مجاني' : f === null ? 'برسوم توصيل' : `رسوم التوصيل ${f} ريال`; };
+    const label = (z) => (C.zoneFee(z) === 0 && z.name.includes('مجاني') ? z.name : `${z.name} — ${feeTxt(z)}`);
+    const sel = $('#fDistrict');
+    if (sel) {
+      sel.innerHTML = '<option value="" selected>اختاري حيّكِ</option>'
+        + zones.map((z) => `<optgroup label="${esc(label(z))}">${z.areas.map((a) => `<option>${esc(a)}</option>`).join('')}</optgroup>`).join('')
+        + '<option value="other">حيّي غير موجود بالقائمة</option>';
+    }
+    const note = `<p class="qa__note">ما لقيتي حيّك ضمن القائمة؟ <a href="https://wa.me/${WA_NUMBER}" data-wa="coverage" target="_blank" rel="noopener">تواصلي معنا</a>، ويسعدنا التحقق من إمكانية تغطية موقعك وتحديد رسوم التوصيل 🤍</p>`;
+    const list = (areas, fee) => `<ul class="districts${fee ? ' districts--fee' : ''}">${areas.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>`;
+    const free = zones.filter((z) => C.zoneFee(z) === 0);
+    const paid = zones.filter((z) => C.zoneFee(z) !== 0);
+    const qf = $('#qaFree'), qp = $('#qaFee');
+    if (qf) {
+      const areas = free.flatMap((z) => z.areas);
+      if (areas.length) qf.innerHTML = `<p>ننطلق من حي البديعة، والتوصيل مجاني لـ ${areas.length} ${areas.length > 10 ? 'حياً' : 'أحياء'} بالرياض:</p>${list(areas)}${note}`;
+      else qf.closest('details').hidden = true;
+    }
+    if (qp) {
+      if (paid.length) qp.innerHTML = '<p>أكيد، نخدم أحياء ثانية بالرياض برسوم توصيل، ونبلغكِ بها قبل تأكيد الحجز:</p>'
+        + paid.map((z) => { const f = C.zoneFee(z); return `<p class="districts__region">${esc(z.name)} · ${f === null ? 'الرسوم حسب الموقع' : `رسوم التوصيل ${f} ريال`}</p>${list(z.areas, true)}`; }).join('') + note;
+      else qp.closest('details').hidden = true;
+    }
+  }
+
+  /* Booking policy (edited from /admin) */
+  function renderPolicy(cat) {
+    const p = cat.policy;
+    const box = $('#policy');
+    if (!p || !box || !(p.sections || []).length) return;
+    const set = (sel, v) => { const el = $(sel, box); if (el && v) el.textContent = v; };
+    set('.section__title', p.title); set('.policy__tagline', p.tagline); set('.section__lead', p.intro);
+    set('.policy__agree', p.agree);
+    const outro = $('.policy__agree + p', box); if (outro && p.outro) outro.textContent = p.outro;
+    const acc = $('.accordion', box);
+    if (acc) acc.innerHTML = p.sections.map((x, i) => `<details class="qa policy__item">
+        <summary><span class="policy__num">${i + 1}</span><span class="policy__title">${esc(x.title)}</span><span class="qa__icon" aria-hidden="true"></span></summary>
+        <div class="qa__body"><ul class="policy__list">${(x.items || []).map((it) => `<li>${esc(it)}</li>`).join('')}</ul></div>
+      </details>`).join('');
   }
 
   /* ---------- Campaign attribution (utm_source / utm_campaign) ---------- */
@@ -246,10 +293,21 @@
     });
   });
 
-  $$('[data-goto-tab]').forEach((b) => b.addEventListener('click', () => {
+  $$('[data-goto-tab]').forEach((b) => b.addEventListener('click', (e) => {
+    e.preventDefault();
     selectTab(b.dataset.gotoTab);
     $('#menu').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
   }));
+
+  /* Deep links from articles: /#menu-hair opens that tab */
+  const openHashTab = () => {
+    const m = location.hash.match(/^#menu-(\w+)$/);
+    if (!m || !tabs.some((t) => t.dataset.tab === m[1])) return;
+    selectTab(m[1]);
+    $('#menu').scrollIntoView({ block: 'start' });
+  };
+  openHashTab();
+  window.addEventListener('hashchange', openHashTab);
 
   /* ---------- Menu items ---------- */
   const items = $$('.item');
@@ -287,6 +345,19 @@
   const reqMet = (el) => { const r = reqs(el); return !r.length || r.some((id) => cart.includes(id)); };
   const itemLabel = (el) => el.dataset.name + (el.dataset.meta ? ` (${el.dataset.meta})` : '');
   const subtotal = () => cart.reduce((s, id) => s + Number(byId[id].dataset.price), 0);
+
+  // fee: 0 free, a number, or null (told on WhatsApp)
+  function delivery() {
+    const sel = $('#fDistrict');
+    const v = sel ? sel.value : '';
+    if (!v) return { known: false, fee: 0 };
+    if (v === 'other') return { known: true, fee: null, other: true };
+    const z = catalog ? C.zoneOf(catalog, v) : null;
+    if (z) return { known: true, fee: C.zoneFee(z) };
+    const opt = sel.selectedOptions[0];
+    return { known: true, fee: opt && opt.dataset.fee ? null : 0 };
+  }
+  const feeLabel = (dl) => (dl.fee === 0 ? 'مجاني' : dl.fee === null ? 'نبلغكِ بها قبل التأكيد' : fmt(dl.fee) + ' ريال');
 
   /* ---------- Coupon ---------- */
   let couponCode = '';
@@ -368,7 +439,8 @@
     const ok = n > 0 && remaining === 0;
     const cr = couponResult();
     const disc = cr.ok ? cr.discount : 0;
-    const final = sum - disc;
+    const dl = delivery();
+    const final = sum - disc + (dl.fee || 0);
 
     // items state
     items.forEach((el) => {
@@ -413,16 +485,19 @@
         <button type="button" class="sl-del" data-del="${esc(id)}" aria-label="إزالة ${esc(itemLabel(el))}"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
       </li>`;
     }).join('');
-    $('#sheetSums').hidden = !disc;
+    $('#sheetSums').hidden = !disc && !dl.known;
+    $('#sheetDiscRow').hidden = !disc;
+    $('#sheetFeeRow').hidden = !dl.known;
     $('#sheetSub').textContent = fmt(sum) + ' ريال';
     $('#sheetDisc').textContent = '−' + fmt(disc) + ' ريال';
+    $('#sheetFee').textContent = feeLabel(dl);
     $('#sheetTotal').textContent = fmt(final);
     renderCoupon(cr);
 
     const alert = $('#sheetAlert');
     alert.classList.toggle('is-ok', ok);
     alert.innerHTML = ok
-      ? 'التوصيل مجاني لأحياء الرياض المشمولة بالتغطية.'
+      ? (dl.known ? 'طلبكِ جاهز، أرسليه وبنأكد موعدكِ على واتساب.' : 'اختاري حيّكِ تحت عشان نحسب لكِ التوصيل.')
       : `أقل طلب للزيارة المنزلية ${MIN_ORDER} ريال — باقي <b>${fmt(remaining)} ريال</b>. <a href="#menu" data-close>أضيفي خدمة</a>`;
     sendBtn.setAttribute('aria-disabled', !ok);
 
@@ -551,26 +626,28 @@
     }
     const cr = couponResult();
     const disc = cr.ok ? cr.discount : 0;
-    const sel = $('#fDistrict');
-    const dv = sel.value;
-    const isFee = sel.selectedOptions[0] && sel.selectedOptions[0].dataset.fee;
-    const district = dv === 'other' ? 'حي آخر (حابة أتأكد من التغطية ورسوم التوصيل)' : (isFee ? `${dv} (برسوم توصيل)` : dv);
+    const dl = delivery();
+    const dv = $('#fDistrict').value;
+    const district = dv === 'other' ? 'حي آخر (حابة أتأكد من التغطية ورسوم التوصيل)' : dv;
     const when = [chipVal('day'), chipVal('time')].filter(Boolean).join(' · ');
+    const total = sum - disc + (dl.fee || 0);
     const lines = [
       GREETING,
       'حابة أحجز الخدمات التالية:',
       ...cart.map((id) => `• ${itemLabel(byId[id])} — ${byId[id].dataset.price} ريال`),
       '',
-      ...(disc ? [`المجموع: ${fmt(sum)} ريال`, `كود الخصم: ${couponCode} (−${fmt(disc)} ريال)`] : []),
-      `الإجمالي: ${fmt(sum - disc)} ريال`,
+      ...(disc || dl.known ? [`المجموع: ${fmt(sum)} ريال`] : []),
+      ...(disc ? [`كود الخصم: ${couponCode} (−${fmt(disc)} ريال)`] : []),
+      ...(dl.known ? [`التوصيل: ${dl.fee === 0 ? 'مجاني' : dl.fee === null ? 'يُحدد حسب الموقع' : fmt(dl.fee) + ' ريال'}`] : []),
+      `الإجمالي: ${fmt(total)} ريال${dl.fee === null && dl.known ? ' + التوصيل' : ''}`,
       `الحي: ${district}`,
       `الموعد المناسب: ${when}`
     ];
     track('PlaceAnOrder', {
-      value: sum - disc, currency: 'SAR',
+      value: total, currency: 'SAR',
       contents: cart.map((id) => ({ content_id: id, content_name: itemLabel(byId[id]), price: Number(byId[id].dataset.price), quantity: 1 }))
     });
-    track('Contact', { content_name: 'whatsapp_order', value: sum - disc, currency: 'SAR' });
+    track('Contact', { content_name: 'whatsapp_order', value: total, currency: 'SAR' });
     window.open(waUrl(withSource(lines).join('\n')), '_blank', 'noopener');
   });
 
@@ -578,9 +655,13 @@
     const opt = e.target.selectedOptions[0];
     const note = $('#districtNote');
     if (e.target.value === 'other') note.textContent = 'ما لقيتي حيّك ضمن القائمة؟ أرسلي الطلب، ويسعدنا التحقق من إمكانية تغطية موقعك وتحديد رسوم التوصيل 🤍';
-    else if (opt && opt.dataset.fee) note.textContent = 'التوصيل لحيّكِ برسوم توصيل نبلغكِ بها قبل تأكيد الحجز.';
-    else if (e.target.value) note.textContent = 'حيّكِ ضمن التوصيل المجاني ✓ نأكد موعدكِ فوراً على واتساب.';
-    else note.textContent = 'نأكد موعدكِ فوراً على واتساب.';
+    else if (e.target.value) {
+      const dl = delivery();
+      note.textContent = dl.fee === 0 ? 'حيّكِ ضمن التوصيل المجاني ✓ نأكد موعدكِ فوراً على واتساب.'
+        : dl.fee === null ? 'التوصيل لحيّكِ برسوم توصيل نبلغكِ بها قبل تأكيد الحجز.'
+        : `رسوم التوصيل لحيّكِ ${fmt(dl.fee)} ريال، ومضافة للإجمالي.`;
+    } else note.textContent = 'نأكد موعدكِ فوراً على واتساب.';
+    render();
   });
 
   /* ---------- Floating WA visibility ---------- */
