@@ -8,6 +8,8 @@
   const GREETING = 'مرحباً فيمينين إيسنس 🌸';
   const STORE_KEY = 'fe_cart_v1';
   const COUPON_KEY = 'fe_coupon';
+  const QTY_KEY = 'fe_qty_v1';
+  const MAX_PERSONS = 10;
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -341,10 +343,35 @@
   let cart = [];
   try { cart = JSON.parse(sessionStorage.getItem(STORE_KEY) || '[]').filter((id) => byId[id]); } catch (e) { cart = []; }
 
+  // persons per service: { id: n }, missing = 1
+  let persons = {};
+  try { persons = JSON.parse(sessionStorage.getItem(QTY_KEY) || '{}') || {}; } catch (e) { persons = {}; }
+  const qty = (id) => Math.min(MAX_PERSONS, Math.max(1, Math.floor(Number(persons[id])) || 1));
+  const lineTotal = (id) => Number(byId[id].dataset.price) * qty(id);
+  const personsLabel = (n) => (n === 1 ? 'شخص واحد' : n === 2 ? 'شخصين' : `${n} أشخاص`);
+  const personsMsg = (id) => {
+    const n = qty(id);
+    if (n === 1) return 'لشخص واحد';
+    return `${n === 2 ? 'لشخصين' : `لعدد ${personsLabel(n)}`} (${byId[id].dataset.price} ريال للشخص)`;
+  };
+  const stepperHtml = (id) => {
+    const n = qty(id);
+    return `<button type="button" data-step="1" data-id="${esc(id)}" aria-label="زيادة عدد الأشخاص"${n >= MAX_PERSONS ? ' disabled' : ''}>+</button>
+      <span aria-live="polite">${personsLabel(n)}</span>
+      <button type="button" data-step="-1" data-id="${esc(id)}" aria-label="تقليل عدد الأشخاص"${n <= 1 ? ' disabled' : ''}>−</button>`;
+  };
+  items.forEach((el) => {
+    const row = document.createElement('div');
+    row.className = 'item__persons';
+    row.hidden = true;
+    row.innerHTML = `<span class="item__persons-label">لكم شخص؟</span><div class="stepper" role="group" aria-label="عدد الأشخاص لخدمة ${esc(el.dataset.name)}"></div><span class="item__persons-total"></span>`;
+    el.after(row);
+  });
+
   const reqs = (el) => (el.dataset.requires ? el.dataset.requires.split(',') : []);
   const reqMet = (el) => { const r = reqs(el); return !r.length || r.some((id) => cart.includes(id)); };
   const itemLabel = (el) => el.dataset.name + (el.dataset.meta ? ` (${el.dataset.meta})` : '');
-  const subtotal = () => cart.reduce((s, id) => s + Number(byId[id].dataset.price), 0);
+  const subtotal = () => cart.reduce((s, id) => s + lineTotal(id), 0);
 
   // fee: 0 free, a number, or null (told on WhatsApp)
   function delivery() {
@@ -368,7 +395,7 @@
 
   function couponResult() {
     if (!couponOn || !couponCode) return { ok: false, discount: 0, error: '' };
-    const lines = cart.map((id) => ({ id, category: byId[id].closest('.panel').dataset.panel, price: Number(byId[id].dataset.price) }));
+    const lines = cart.map((id) => ({ id, category: byId[id].closest('.panel').dataset.panel, price: lineTotal(id) }));
     return C.applyCoupon(catalog, couponCode, lines);
   }
 
@@ -417,6 +444,19 @@
     render();
   }));
 
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-step]');
+    if (!b) return;
+    const { id, step } = b.dataset;
+    const box = b.closest('#sheetList') || b.closest('.stepper');
+    persons[id] = qty(id) + Number(step);
+    render();
+    // the stepper was re-rendered: keep keyboard focus on it
+    const same = $$('[data-step]', box).filter((x) => x.dataset.id === id && !x.disabled);
+    const next = same.find((x) => x.dataset.step === step) || same[0];
+    if (next) next.focus({ preventScroll: true });
+  });
+
   $$('[data-add]').forEach((b) => b.addEventListener('click', () => {
     const id = b.dataset.add;
     if (cart.includes(id)) { openSheet(); return; }
@@ -435,6 +475,8 @@
   function render() {
     const sum = subtotal();
     const n = cart.length;
+    persons = Object.fromEntries(cart.map((id) => [id, qty(id)]));
+    const units = cart.reduce((s, id) => s + qty(id), 0);
     const remaining = Math.max(0, MIN_ORDER - sum);
     const ok = n > 0 && remaining === 0;
     const cr = couponResult();
@@ -447,6 +489,12 @@
       const on = cart.includes(el.dataset.id);
       el.setAttribute('aria-pressed', on);
       el.setAttribute('aria-disabled', !reqMet(el) && !on);
+      const row = el.nextElementSibling;
+      row.hidden = !on;
+      if (on) {
+        $('.stepper', row).innerHTML = stepperHtml(el.dataset.id);
+        $('.item__persons-total', row).textContent = fmt(lineTotal(el.dataset.id)) + ' ريال';
+      }
     });
 
     // tab counts
@@ -468,7 +516,7 @@
     cartbar.hidden = n === 0;
     updateFab();
     if (n) {
-      $('#cartCount').textContent = countLabel(n) + (disc ? ' · بعد الخصم' : '');
+      $('#cartCount').textContent = countLabel(units) + (disc ? ' · بعد الخصم' : '');
       $('#cartTotal').textContent = fmt(final);
       $('#meterFill').style.width = Math.min(100, (sum / MIN_ORDER) * 100) + '%';
       const msg = $('#cartMsg');
@@ -480,8 +528,10 @@
     $('#sheetList').innerHTML = cart.map((id) => {
       const el = byId[id];
       return `<li>
-        <span class="sl-name">${esc(el.dataset.name)}${el.dataset.meta ? `<small>${esc(el.dataset.meta)}</small>` : ''}</span>
-        <span class="sl-price">${el.dataset.old ? `<s>${el.dataset.old}</s>` : ''}${el.dataset.price}</span>
+        <span class="sl-name">${esc(el.dataset.name)}${el.dataset.meta ? `<small>${esc(el.dataset.meta)}</small>` : ''}
+          <span class="sl-persons"><span class="stepper" role="group" aria-label="عدد الأشخاص لخدمة ${esc(el.dataset.name)}">${stepperHtml(id)}</span>${qty(id) > 1 ? `<small>${el.dataset.price} ريال للشخص</small>` : ''}</span>
+        </span>
+        <span class="sl-price">${el.dataset.old ? `<s>${fmt(Number(el.dataset.old) * qty(id))}</s>` : ''}${fmt(lineTotal(id))}</span>
         <button type="button" class="sl-del" data-del="${esc(id)}" aria-label="إزالة ${esc(itemLabel(el))}"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
       </li>`;
     }).join('');
@@ -501,7 +551,7 @@
       : `أقل طلب للزيارة المنزلية ${MIN_ORDER} ريال — باقي <b>${fmt(remaining)} ريال</b>. <a href="#menu" data-close>أضيفي خدمة</a>`;
     sendBtn.setAttribute('aria-disabled', !ok);
 
-    try { sessionStorage.setItem(STORE_KEY, JSON.stringify(cart)); } catch (e) {}
+    try { sessionStorage.setItem(STORE_KEY, JSON.stringify(cart)); sessionStorage.setItem(QTY_KEY, JSON.stringify(persons)); } catch (e) {}
     if (!n && !sheet.hidden) closeSheet();
   }
 
@@ -539,7 +589,7 @@
       e.preventDefault();
       const code = $('#couponInput').value.trim().toUpperCase();
       if (!code) return;
-      const lines = cart.map((id) => ({ id, category: byId[id].closest('.panel').dataset.panel, price: Number(byId[id].dataset.price) }));
+      const lines = cart.map((id) => ({ id, category: byId[id].closest('.panel').dataset.panel, price: lineTotal(id) }));
       const r = C.applyCoupon(catalog, code, lines);
       if (!r.coupon) {
         $('#couponErr').textContent = r.error || 'الكود غير صحيح';
@@ -634,7 +684,7 @@
     const lines = [
       GREETING,
       'حابة أحجز الخدمات التالية:',
-      ...cart.map((id) => `• ${itemLabel(byId[id])} — ${byId[id].dataset.price} ريال`),
+      ...cart.map((id) => `• ${itemLabel(byId[id])} — ${personsMsg(id)} — ${fmt(lineTotal(id))} ريال`),
       '',
       ...(disc || dl.known ? [`المجموع: ${fmt(sum)} ريال`] : []),
       ...(disc ? [`كود الخصم: ${couponCode} (−${fmt(disc)} ريال)`] : []),
@@ -645,7 +695,7 @@
     ];
     track('PlaceAnOrder', {
       value: total, currency: 'SAR',
-      contents: cart.map((id) => ({ content_id: id, content_name: itemLabel(byId[id]), price: Number(byId[id].dataset.price), quantity: 1 }))
+      contents: cart.map((id) => ({ content_id: id, content_name: itemLabel(byId[id]), price: Number(byId[id].dataset.price), quantity: qty(id) }))
     });
     track('Contact', { content_name: 'whatsapp_order', value: total, currency: 'SAR' });
     window.open(waUrl(withSource(lines).join('\n')), '_blank', 'noopener');
