@@ -179,7 +179,14 @@ export default {
             method: 'PUT',
             body: JSON.stringify({ message: f.msg, content, branch, ...(sha ? { sha } : {}) })
           });
-          if (r.status !== 200 && r.status !== 201) return json({ error: 'تعذّر الحفظ على GitHub', detail: r.body.message }, 502);
+          if (r.status !== 200 && r.status !== 201) {
+            const why = r.status === 401 ? 'مفتاح GITHUB_TOKEN منتهي أو غير صحيح'
+              : r.status === 403 || r.status === 404 ? 'مفتاح GITHUB_TOKEN ما عنده صلاحية الكتابة على المستودع (Contents: Read and write)'
+              : r.status === 409 || r.status === 422 ? 'تغيّر الملف أثناء الحفظ، حاولي النشر مرة ثانية'
+              : r.body.message || `رمز ${r.status}`;
+            console.error('github save failed', r.status, r.body.message);
+            return json({ error: `تعذّر الحفظ على GitHub: ${why}`, detail: r.body.message }, 502);
+          }
           sha = r.body.content && r.body.content.sha;
         }
         if (isBlog) { out.blog = data; out.blogSha = sha; } else { out.catalog = data; out.sha = sha; }

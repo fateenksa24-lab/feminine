@@ -351,7 +351,7 @@ s { text-decoration-thickness: 1px; }
 .item__persons-total { margin-inline-start: auto; font-weight: 500; white-space: nowrap; font-variant-numeric: lining-nums; }
 .stepper { display: inline-flex; align-items: center; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--paper); font-family: var(--f-body); font-size: .86rem; }
 .stepper button { width: 40px; height: 40px; border-radius: 50%; font-size: 1.25rem; line-height: 1; color: var(--olive); }
-.stepper button:disabled { opacity: .3; cursor: not-allowed; }
+.stepper button:disabled, .stepper button[data-capped] { opacity: .3; cursor: not-allowed; }
 .stepper span { min-width: 68px; text-align: center; white-space: nowrap; }
 .sl-persons { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; }
 @keyframes nudge { 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }

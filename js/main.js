@@ -346,7 +346,15 @@
   // persons per service: { id: n }, missing = 1
   let persons = {};
   try { persons = JSON.parse(sessionStorage.getItem(QTY_KEY) || '{}') || {}; } catch (e) { persons = {}; }
-  const qty = (id) => Math.min(MAX_PERSONS, Math.max(1, Math.floor(Number(persons[id])) || 1));
+  const rawQty = (id) => Math.min(MAX_PERSONS, Math.max(1, Math.floor(Number(persons[id])) || 1));
+  // an add-on can't be for more people than its base services in the cart
+  const cap = (id) => {
+    const r = byId[id].dataset.requires;
+    if (!r) return MAX_PERSONS;
+    const base = r.split(',').filter((x) => cart.includes(x)).reduce((s, x) => s + rawQty(x), 0);
+    return Math.max(1, Math.min(MAX_PERSONS, base));
+  };
+  const qty = (id) => Math.min(rawQty(id), cap(id));
   const lineTotal = (id) => Number(byId[id].dataset.price) * qty(id);
   const personsLabel = (n) => (n === 1 ? 'شخص واحد' : n === 2 ? 'شخصين' : `${n} أشخاص`);
   const personsMsg = (id) => {
@@ -356,7 +364,7 @@
   };
   const stepperHtml = (id) => {
     const n = qty(id);
-    return `<button type="button" data-step="1" data-id="${esc(id)}" aria-label="زيادة عدد الأشخاص"${n >= MAX_PERSONS ? ' disabled' : ''}>+</button>
+    return `<button type="button" data-step="1" data-id="${esc(id)}" aria-label="زيادة عدد الأشخاص"${n >= MAX_PERSONS ? ' disabled' : n >= cap(id) ? ' data-capped aria-disabled="true"' : ''}>+</button>
       <span aria-live="polite">${personsLabel(n)}</span>
       <button type="button" data-step="-1" data-id="${esc(id)}" aria-label="تقليل عدد الأشخاص"${n <= 1 ? ' disabled' : ''}>−</button>`;
   };
@@ -449,7 +457,13 @@
     if (!b) return;
     const { id, step } = b.dataset;
     const box = b.closest('#sheetList') || b.closest('.stepper');
+    if (b.hasAttribute('data-capped')) {
+      toast(`${byId[id].dataset.name} تُطلب لنفس عدد أشخاص الخدمة الأساسية (${personsLabel(cap(id))})، زيدي العدد فيها أولاً`);
+      return;
+    }
     persons[id] = qty(id) + Number(step);
+    const trimmed = cart.filter((x) => rawQty(x) > qty(x));
+    if (trimmed.length) toast(`تم تعديل عدد أشخاص ${trimmed.map((x) => byId[x].dataset.name).join(' و')} ليطابق الخدمة الأساسية`);
     render();
     // the stepper was re-rendered: keep keyboard focus on it
     const same = $$('[data-step]', box).filter((x) => x.dataset.id === id && !x.disabled);
