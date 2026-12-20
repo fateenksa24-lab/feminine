@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-20T18:16:21.323Z",
+  "updatedAt": "2026-12-20T18:18:05.835Z",
   "settings": {
     "whatsapp": "966533790234",
     "minOrder": 150,
@@ -104,6 +104,20 @@
       "category": "nails",
       "group": "",
       "name": "لون أظافر لليد",
+      "meta": "",
+      "desc": "طلاء أظافر بلون تختارينه من تشكيلتنا، بتوزيع ناعم ولمعة تدوم.",
+      "price": 39,
+      "sale": null,
+      "saleEnds": "",
+      "active": true,
+      "requires": [],
+      "hint": ""
+    },
+    {
+      "id": "nah5ij2",
+      "category": "nails",
+      "group": "",
+      "name": "لون أظافر القدم",
       "meta": "",
       "desc": "طلاء أظافر بلون تختارينه من تشكيلتنا، بتوزيع ناعم ولمعة تدوم.",
       "price": 39,
