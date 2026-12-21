@@ -59,6 +59,7 @@ function shell({ title, desc, canonical, image, type = 'website', head = '', bod
   <link rel="stylesheet" href="/css/styles.css">
   <link rel="stylesheet" href="/css/blog.css">
   ${head}
+  <script src="/js/tiktok-pixel.js" async></script>
 </head>
 <body class="blog-page">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
